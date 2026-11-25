@@ -883,6 +883,76 @@ test("callback OAuth consumido não troca código nem conecta novamente", async 
     "invalid_state",
   );
 });
+test("callback do Facebook preserva validade nula confirmada pela Meta na seleção cifrada", async () => {
+  const before = process.env.SOCIAL_TOKEN_ENCRYPTION_KEY;
+  process.env.SOCIAL_TOKEN_ENCRYPTION_KEY = "oauth-null-expiry-".repeat(4);
+  try {
+    let saved: any;
+    const state = "facebook-null-expiry";
+    const route = load("app/api/social/callback/[provider]/route.ts", {
+      "@/lib/social/core": {
+        ...native(resolve("lib/social/core.ts")),
+        socialAuth: async () => ({ auth: { id: "owner" } }),
+      },
+      "@/lib/prisma": { prisma: { socialOAuthSession: {
+        findUnique: async () => ({ userId: "owner", clientId: "client", provider: "FACEBOOK", expiresAt: new Date(Date.now() + 60000), consumedAt: null }),
+        updateMany: async () => ({ count: 1 }),
+        update: async (args: any) => { saved = args.data; },
+      } } },
+      "@/lib/social/meta": {
+        exchangeCode: async () => ({ token: "private-user-token", expiresAt: null }),
+        discoverPages: async () => [{ id: "123", name: "Test Page", token: "private-page-token" }],
+      },
+    });
+    const result = await route.GET(new NextRequest(
+      `https://gestao.example.test/api/social/callback/facebook?state=${state}&code=test`,
+      { headers: { cookie: `social_state_FACEBOOK=${state}` } },
+    ), { params: Promise.resolve({ provider: "facebook" }) });
+    assert.equal(new URL(result.headers.get("location")!).searchParams.get("social"), "select_pages");
+    assert.equal(JSON.parse(unseal(saved.resultEncrypted)).expiresAt, null);
+    assert(!saved.resultEncrypted.includes("private-page-token"));
+  } finally {
+    if (before === undefined) delete process.env.SOCIAL_TOKEN_ENCRYPTION_KEY;
+    else process.env.SOCIAL_TOKEN_ENCRYPTION_KEY = before;
+  }
+});
+
+test("seleção do Facebook não converte validade nula em 1970 nem duplica a Página", async () => {
+  const before = process.env.SOCIAL_TOKEN_ENCRYPTION_KEY;
+  process.env.SOCIAL_TOKEN_ENCRYPTION_KEY = "oauth-null-expiry-".repeat(4);
+  try {
+    let saved: any;
+    const session = nonceHash("selection");
+    const db: any = {
+      socialOAuthSession: {
+        findUnique: async () => ({ id: session, userId: "owner", clientId: "client", provider: "FACEBOOK", expiresAt: new Date(Date.now() + 60000), resultEncrypted: seal(JSON.stringify({ pages: [{ id: "123", name: "Test Page", token: "private-page-token" }], expiresAt: null })) }),
+        deleteMany: async () => ({ count: 1 }),
+      },
+      socialAccount: {
+        findUnique: async () => ({ clientId: "client" }),
+        upsert: async (args: any) => { saved = args; return { clientId: "client" }; },
+      },
+    };
+    db.$transaction = async (fn: any) => fn(db);
+    const route = load("app/api/social/selection/route.ts", {
+      "@/lib/prisma": { prisma: db },
+      "@/lib/social/core": { ...native(resolve("lib/social/core.ts")), socialAuth: async () => ({ auth: { id: "owner" } }) },
+    });
+    const result = await route.POST(new Request("https://gestao.example.test/api/social/selection", {
+      method: "POST", body: JSON.stringify({ session, pageIds: ["123", "123"] }),
+    }));
+    assert.equal(result.status, 200);
+    assert.equal((await result.json()).connected, 1);
+    assert.equal(saved.update.tokenExpiresAt, null);
+    assert.equal(saved.create.tokenExpiresAt, null);
+    assert.equal(saved.where.provider_externalId.externalId, "123");
+    assert.equal(unseal(saved.update.tokenEncrypted), "private-page-token");
+  } finally {
+    if (before === undefined) delete process.env.SOCIAL_TOKEN_ENCRYPTION_KEY;
+    else process.env.SOCIAL_TOKEN_ENCRYPTION_KEY = before;
+  }
+});
+
 test("editor não aprova publicação, mesmo chamando a API diretamente", async () => {
   let updated = false;
   const route = load("app/api/social/posts/[id]/route.ts", {

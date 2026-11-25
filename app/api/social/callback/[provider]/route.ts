@@ -93,7 +93,7 @@ export async function GET(
           where: { id },
           data: {
             resultEncrypted: seal(
-              JSON.stringify({ pages, expiresAt: expiresAt.toISOString() }),
+              JSON.stringify({ pages, expiresAt: expiresAt?.toISOString() ?? null }),
             ),
           },
         });
@@ -111,7 +111,11 @@ export async function GET(
     );
     console.error(
       "Social OAuth failed",
-      error instanceof Error ? error.name : "UnknownError",
+      {
+        provider: p,
+        reason: error instanceof SocialError ? error.message : "unexpected_error",
+        errorType: error instanceof Error ? error.name : "UnknownError",
+      },
     );
   }
   const response = NextResponse.redirect(back);

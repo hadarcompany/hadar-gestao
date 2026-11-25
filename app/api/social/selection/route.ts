@@ -26,7 +26,7 @@ async function pending(id: unknown, userId: string) {
     );
   const data = JSON.parse(unseal(row.resultEncrypted)) as {
     pages: PageCandidate[];
-    expiresAt: string;
+    expiresAt: string | null;
   };
   return { row, data };
 }
@@ -87,7 +87,7 @@ export async function POST(req: Request) {
           clientId: row.clientId,
           name: page!.name,
           tokenEncrypted: seal(page!.token),
-          tokenExpiresAt: new Date(data.expiresAt),
+          tokenExpiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
           tokenRefreshedAt: new Date(),
           status: "CONNECTED",
           connectedById: access.auth!.id,
