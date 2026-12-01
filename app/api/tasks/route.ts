@@ -1,5 +1,6 @@
+import { compactTask } from "@/lib/task-list";
 import { guardApiRequest } from "@/lib/api-guard";
-import { TASK_INCLUDE } from "@/lib/task-transfer";
+import { TASK_INCLUDE, TASK_COMPACT_INCLUDE } from "@/lib/task-transfer";
 import { areaForType } from "@/lib/areas";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/get-server-auth";
@@ -35,13 +36,20 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Ordenação inválida." }, { status: 400 });
   }
 
+  if (searchParams.get("summary") === "1") {
+    const counts = await prisma.task.groupBy({ by: ["status"], where, _count: { _all: true } });
+    return NextResponse.json(Object.fromEntries(counts.map(row => [row.status, row._count._all])));
+  }
+
   const tasks = await prisma.task.findMany({
     where,
-    include: TASK_INCLUDE,
+    include: searchParams.get("view") === "compact" ? TASK_COMPACT_INCLUDE : TASK_INCLUDE,
+    ...(searchParams.get("view") === "compact" ? { omit: { description: true, checklist: true } } : {}),
     orderBy: { [sort]: order },
   });
 
-  return NextResponse.json(await withMedia(tasks));
+  const result = searchParams.get("view") === "compact" ? tasks.map(compactTask) : tasks;
+  return NextResponse.json(await withMedia(result));
 }
 
 export async function POST(req: NextRequest) {

@@ -26,7 +26,7 @@ class Store(spool.Store):
             valid = spool.b64(hmac.new(self.keys[data["i"]], encoded.encode(), hashlib.sha256).digest())
             ext = MIMES[data["m"]]
             age = 7200 if action == "upload" else 3600 if action == "read" else 300
-            if not (hmac.compare_digest(valid, signature) and data["i"] == "insider-materials"
+            if not (hmac.compare_digest(valid, signature) and data["i"] in ("insider-materials", "hadar-materials")
                     and data["a"] == action and type(data["e"]) is int
                     and time.time() < data["e"] <= time.time() + age + 10
                     and OBJECT.fullmatch(data["p"]) and data["p"].endswith("." + ext)

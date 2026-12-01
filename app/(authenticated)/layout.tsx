@@ -8,7 +8,8 @@ import { Sidebar } from "@/components/sidebar";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { LabelsProvider } from "@/contexts/labels-context";
 import { AreasProvider } from "@/contexts/areas-context";
-import { AssistantPanel } from "@/components/assistant/assistant-panel";
+import dynamic from "next/dynamic";
+const AssistantPanel = dynamic(() => import("@/components/assistant/assistant-panel").then(module => module.AssistantPanel), { ssr: false });
 import { canVisitPage, homeForUser } from "@/lib/page-access";
 
 export default function AuthenticatedLayout({
@@ -20,7 +21,7 @@ export default function AuthenticatedLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [dataVersion, setDataVersion] = useState(0);
-  const teamSettings = pathname.startsWith("/configuracoes") || pathname === "/equipe" || pathname === "/meu-trabalho";
+  const teamSettings = pathname.startsWith("/configuracoes") || pathname === "/equipe" || pathname === "/meu-trabalho" || ["/clientes", "/projetos", "/calendario", "/tarefas", "/chat-equipe"].some(path => pathname.startsWith(path));
   const [teamMenuOpen, setTeamMenuOpen] = useState(false);
   useEffect(() => { setTeamMenuOpen(false); }, [pathname]);
   const pageAllowed = !!user && canVisitPage(user, pathname);
@@ -60,7 +61,7 @@ export default function AuthenticatedLayout({
       <div data-team-menu-open={teamMenuOpen} className={`flex min-h-screen${pathname.startsWith("/publicacoes") ? " social-shell" : pathname.startsWith("/financeiro") ? " finance-shell" : ""}${teamSettings ? " team-settings-shell" : ""}`}>
         {teamSettings && <button type="button" className="team-mobile-menu" aria-label={teamMenuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={teamMenuOpen} onClick={() => setTeamMenuOpen(open => !open)}>Menu</button>}
         <Sidebar />
-        <main className="flex-1 ml-60 px-8 pb-8">
+        <main className="min-w-0 flex-1 ml-60 px-8 pb-8">
           <header className="sticky top-0 z-40 -mx-8 mb-6 px-8 py-3 flex items-center justify-end bg-[#f5f5f4]/85 backdrop-blur border-b border-gray-200/70">
             {(pathname.startsWith("/publicacoes") || pathname.startsWith("/financeiro")) && <span className="social-mobile-brand">Hadar Gestão</span>}
             <NotificationBell />

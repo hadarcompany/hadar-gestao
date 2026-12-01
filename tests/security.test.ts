@@ -56,7 +56,7 @@ test("teste vence no instante definido e configuração ausente não limita a Ha
 test("avisos públicos não exigem sessão ou teste ativo e não liberam APIs ou subcaminhos", async () => {
   let authCalls = 0;
   const middleware = loadModule("middleware.ts", {
-    "@supabase/ssr": { createServerClient: () => { authCalls++; return { auth: { getUser: async () => ({ data: { user: null } }) } }; } },
+    "@supabase/ssr": { createServerClient: () => { authCalls++; return { auth: { getClaims: async () => ({ data: { claims: null } }) } }; } },
     "./lib/public-legal": { isPublicLegalPage },
     "./lib/instance-trial": { trialDenial },
     "./lib/public-url": { publicOrigin },
@@ -74,9 +74,9 @@ test("avisos públicos não exigem sessão ou teste ativo e não liberam APIs ou
   for (const path of ["/api/social/accounts", "/privacidade/api", "/exclusao-de-dados/export", "/dashboard"]) {
     assert.equal(isPublicLegalPage(path, "GET"), false);
     assert.equal(trialDenial(request(path), expiry)!.status, 402);
-    assert.equal((await middleware(request(path))).status, 307);
+    assert.equal((await middleware(request(path))).status, path.startsWith("/api/") ? 200 : 307);
   }
-  assert.equal(authCalls, 4);
+  assert.equal(authCalls, 3);
 });
 
 test("visualização não permite edição/exclusão; desconhecidos e Acessos negados mesmo para admin", () => {

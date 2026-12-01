@@ -84,5 +84,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  try { const { clientReleased } = await import("@/lib/workflows/client-events"); await clientReleased(client); } catch (e) { console.error("CLIENT_RELEASE_EVENT_FAILED", (e as {code?:string}).code || "unknown"); }
   return NextResponse.json(client, { status: 201 });
 }

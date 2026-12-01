@@ -1,5 +1,7 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
 import { Avatar } from "@/components/ui/avatar";
@@ -57,8 +59,8 @@ export default function TarefasConcluidasPage() {
 
   useEffect(() => {
     fetchTasks();
-    fetch("/api/users").then((r) => r.json()).then(setUsers);
-    fetch("/api/clients?view=lookup").then((r) => r.json()).then((d) =>
+    lookupJson("/api/users").then(setUsers);
+    lookupJson("/api/clients?view=lookup").then((d) =>
       setClients(d.map((c: ClientInfo) => ({ id: c.id, name: c.name, status: c.status })))
     );
   }, [fetchTasks]);

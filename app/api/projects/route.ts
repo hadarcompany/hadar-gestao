@@ -1,3 +1,5 @@
+import { TASK_COMPACT_INCLUDE } from "@/lib/task-transfer";
+import { compactTask } from "@/lib/task-list";
 import { guardApiRequest } from "@/lib/api-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/get-server-auth";
@@ -26,12 +28,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(projects);
   }
 
+  const compact = searchParams.get("view") === "compact";
   const projects = await prisma.project.findMany({
     where,
-    include: PROJECT_INCLUDE,
+    include: compact ? { ...PROJECT_INCLUDE, tasks: { ...PROJECT_INCLUDE.tasks, include: TASK_COMPACT_INCLUDE, omit: { description: true, checklist: true } } } : PROJECT_INCLUDE,
     orderBy: { createdAt: "desc" },
   });
-  return NextResponse.json(await withMedia(projects));
+  return NextResponse.json(await withMedia(compact ? projects.map(project => ({ ...project, tasks: project.tasks.map(compactTask) })) : projects));
 }
 
 export async function POST(req: NextRequest) {

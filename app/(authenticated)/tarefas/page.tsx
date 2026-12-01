@@ -1,5 +1,7 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { Avatar } from "@/components/ui/avatar";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { CreateTaskModal } from "@/components/tasks/create-task-modal";
@@ -70,6 +72,7 @@ export default function TarefasPage() {
     setLoading(true);
     const params = new URLSearchParams();
     params.set("scope", "active");
+    params.set("view", "compact");
     if (filterStatus) params.set("status", filterStatus);
     if (filterClient) params.set("clientId", filterClient);
     if (filterPriority) params.set("priority", filterPriority);
@@ -89,8 +92,8 @@ export default function TarefasPage() {
   }, [fetchTasks]);
 
   useEffect(() => {
-    fetch("/api/users").then((r) => r.json()).then(setUsers);
-    fetch("/api/clients?view=lookup").then((r) => r.json()).then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
+    lookupJson("/api/users").then(setUsers);
+    lookupJson("/api/clients?view=lookup").then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
   }, []);
 
   useEffect(() => { if (editingArea) { areaInputRef.current?.focus(); areaInputRef.current?.select(); } }, [editingArea]);

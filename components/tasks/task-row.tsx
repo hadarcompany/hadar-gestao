@@ -158,12 +158,12 @@ export function TaskRow({
           : isDone ? <CheckCircle2 size={17} /> : <Circle size={17} />}
       </button>
 
-      {isVisible("status") && <StatusBadge status={task.status} onChange={(status) => quickUpdate({ status }, "Não foi possível alterar o status.")} />}
+      {isVisible("status") && <div className="w-[120px] shrink-0"><StatusBadge status={task.status} onChange={(status) => quickUpdate({ status }, "Não foi possível alterar o status.")} /></div>}
 
-      {isVisible("priority") && <PriorityBadge
+      {isVisible("priority") && <div className="w-[88px] shrink-0"><PriorityBadge
         priority={task.priority}
         onChange={(priority) => quickUpdate({ priority }, "Não foi possível alterar a prioridade.")}
-      />}
+      /></div>}
 
       {/* título: clique renomeia; o resto da linha abre a tarefa */}
       <div className="flex-1 min-w-0">
@@ -222,10 +222,10 @@ export function TaskRow({
             )}
           </div>
         )}
-        {!!task.attachments?.length && (
-          <span title={`${task.attachments.length} anexo(s)`} className="shrink-0 flex items-center gap-0.5 text-gray-300">
+        {!!(task.attachments?.length ?? task._count?.attachments) && (
+          <span title={`${(task.attachments?.length ?? task._count?.attachments ?? 0)} anexo(s)`} className="shrink-0 flex items-center gap-0.5 text-gray-300">
             <Paperclip size={12} />
-            <span className="text-[10px]">{task.attachments.length}</span>
+            <span className="text-[10px]">{(task.attachments?.length ?? task._count?.attachments ?? 0)}</span>
           </span>
         )}
         {updatesCount > 0 && (

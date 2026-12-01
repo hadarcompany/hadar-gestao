@@ -78,6 +78,8 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
     try {
       const { createClientOnboarding } = await import("@/lib/onboarding");
       await createClientOnboarding(client, auth.id);
+      const { clientReleased } = await import("@/lib/workflows/client-events");
+      await clientReleased(client);
     } catch (e) {
       console.error("Falha ao gerar o onboarding do cliente:", e);
     }

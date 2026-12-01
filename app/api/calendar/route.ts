@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
   const anchor = searchParams.get("anchor") || getCurrentWeekRange().start;
   const count = Math.min(6, Math.max(1, parseInt(searchParams.get("count") || "4", 10)));
 
-  const weeks = await getCalendarWeeks({ clientId, anchorWeekStart: anchor, count });
+  const dateField = searchParams.get("dateField") === "dueDate" ? "dueDate" : "publishDate";
+  const weeks = await getCalendarWeeks({ clientId, anchorWeekStart: anchor, count, dateField });
   return NextResponse.json(await withMedia({ weeks }));
 }

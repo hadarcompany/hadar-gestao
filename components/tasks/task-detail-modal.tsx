@@ -1,5 +1,6 @@
 "use client";
 
+import { TaskWorkflowPanel } from "@/components/tasks/task-workflow-panel";
 import { useAuth } from "@/contexts/auth-context";
 import { ClientIdentity } from "@/components/clients/client-identity";
 import { useState, useEffect } from "react";
@@ -49,7 +50,23 @@ interface TaskDetailModalProps {
   clients?: { id: string; name: string }[];
 }
 
-export function TaskDetailModal({ open, onClose, task, onUpdated, onTaskChanged, onAttachmentsChanged, users = [], clients = [] }: TaskDetailModalProps) {
+export function TaskDetailModal(props: TaskDetailModalProps) {
+  const [full, setFull] = useState<TaskData | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    setFull(null); setError("");
+    if (!props.open || !props.task?._compact) return;
+    const controller = new AbortController();
+    fetch(`/api/tasks/${props.task.id}`, { signal: controller.signal })
+      .then(async response => { if (!response.ok) throw new Error("Não foi possível abrir a tarefa. Tente novamente."); return response.json(); })
+      .then(setFull).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [props.open, props.task?.id, props.task?._compact]);
+  if (props.open && props.task?._compact && (!full || full.id !== props.task.id)) return <Modal open onClose={props.onClose} title="Abrindo tarefa"><p role="status" className="py-6 text-sm text-gray-600">{error || "Carregando os detalhes…"}</p></Modal>;
+  return <TaskDetailContent {...props} task={props.task?._compact ? full : props.task} hydrated={!!props.task?._compact} />;
+}
+
+function TaskDetailContent({ open, onClose, task, onUpdated, onTaskChanged, onAttachmentsChanged, users = [], clients = [], hydrated = false }: TaskDetailModalProps & {hydrated?:boolean}) {
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   const [status, setStatus] = useState("");
   const [actualTime, setActualTime] = useState("");
@@ -125,6 +142,7 @@ export function TaskDetailModal({ open, onClose, task, onUpdated, onTaskChanged,
 
   useEffect(() => {
     if (!open || !task?.id) return;
+    if (hydrated) return;
     const controller = new AbortController();
     setLoadingAttachments(true);
     setAttachmentError(null);
@@ -134,7 +152,7 @@ export function TaskDetailModal({ open, onClose, task, onUpdated, onTaskChanged,
       .catch((error) => { if (!controller.signal.aborted) setAttachmentError(error.message); })
       .finally(() => { if (!controller.signal.aborted) setLoadingAttachments(false); });
     return () => controller.abort();
-  }, [open, task?.id]);
+  }, [open, task?.id, hydrated]);
 
   useEffect(() => {
     if (!open) return;
@@ -352,6 +370,7 @@ export function TaskDetailModal({ open, onClose, task, onUpdated, onTaskChanged,
       <Modal open={open} onClose={() => { if (!uploading && deletingAttachment === null) onClose(); }} title={editMode ? "Editar Tarefa" : transferMode ? "Transferir Tarefa" : task.title} size="xl">
         <div className="space-y-6">
 
+          {!editMode && !transferMode && <TaskWorkflowPanel key={task.id} taskId={task.id} />}
           {/* TRANSFER MODE */}
           {transferMode ? (
             <div className="space-y-5">

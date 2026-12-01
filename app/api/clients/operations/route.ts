@@ -1,0 +1,66 @@
+import { prisma } from "@/lib/prisma";
+import { workflowAuth, workflowError, text } from "@/lib/workflows/http";
+import { reviewCycle } from "@/lib/workflows/schedule";
+import { isAdmin, canView } from "@/lib/permissions";
+
+const ROUTE = "/api/clients/operations";
+export async function GET(req: Request) {
+  const access = await workflowAuth(req, ROUTE); if (access.response) return access.response;
+  const clientId = new URL(req.url).searchParams.get("clientId");
+  if (clientId) return Response.json(await prisma.clientOperationReview.findMany({ where: { clientId }, orderBy: { checkedAt: "desc" }, take: 60 }));
+  const financial = canView(access.auth!, "financeiro");
+  const [clients, setting] = await Promise.all([
+    prisma.client.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, name: true, operations: true, services: { select: { name: true, type: true, status: true } }, ...(financial ? { receivables: { where: { status: { in: ["PENDING", "OVERDUE"] as ("PENDING" | "OVERDUE")[] } }, select: { status: true, dueDate: true } } } : {}) }, orderBy: { name: "asc" } }),
+    prisma.workflowSetting.findUnique({ where: { key: "relationship-owner" } }),
+  ]);
+  return Response.json({ cycle: reviewCycle(), clients: clients.map(client => { const pending = (client as unknown as {receivables?:{status:string;dueDate:Date}[]}).receivables || []; const {receivables: _, ...safe} = client as typeof client & {receivables?:unknown}; return {...safe, serviceBilling: !financial ? "Sem acesso" : pending.some(r=>r.status === "OVERDUE" || r.dueDate.toISOString().slice(0,10) < new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"})) ? "Em atraso" : pending.length ? "A vencer" : "Sem pendências"}; }), ownerId: (setting?.value as { userId?: string })?.userId || null });
+}
+export async function PATCH(req: Request) {
+  const access = await workflowAuth(req, ROUTE); if (access.response) return access.response;
+  const auth = access.auth!;
+  try {
+    const body = await req.json();
+    if (body.action === "owner") {
+      if (!isAdmin(auth)) return Response.json({ error: "Somente administradores configuram o responsável." }, { status: 403 });
+      const userId = text(body.userId, 100, true);
+      await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true } });
+      await prisma.workflowSetting.upsert({ where: { key: "relationship-owner" }, create: { key: "relationship-owner", value: { userId } }, update: { value: { userId } } });
+      return Response.json({ ok: true });
+    }
+    const clientId = text(body.clientId, 100, true);
+    const input = body.fields || {};
+    const fields = {
+      observation: text(input.observation, 4000), channels: text(input.channels, 200),
+      creditDueDay: input.creditDueDay == null || input.creditDueDay === "" ? null : Number(input.creditDueDay),
+      paymentMethod: text(input.paymentMethod, 30), creditStatus: text(input.creditStatus, 30),
+      budgetCents: Number(input.budgetCents || 0), temperature: text(input.temperature, 30),
+      relationship: input.relationship === true,
+    };
+    if ((fields.creditDueDay !== null && (!Number.isInteger(fields.creditDueDay) || fields.creditDueDay < 1 || fields.creditDueDay > 31)) || !Number.isSafeInteger(fields.budgetCents) || fields.budgetCents < 0) throw new Error("Dia de vencimento ou orçamento inválido.");
+    if (!["", "cartao", "pix", "boleto"].includes(fields.paymentMethod) || !["", "regular", "pendente", "vencido"].includes(fields.creditStatus) || !["", "otimo", "bom", "ruim"].includes(fields.temperature)) throw new Error("Selecione uma opção válida.");
+    const result = await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"operations:" + clientId}))`;
+      const client = await tx.client.findUniqueOrThrow({ where: { id: clientId }, select: { id: true, name: true } });
+      const old = await tx.clientOperations.findUnique({ where: { clientId } });
+      if ((old?.version || 0) !== body.version) throw new Error("Outra pessoa atualizou este cliente. Atualize a tabela antes de salvar.");
+      let relationshipTaskId = old?.relationshipTaskId || null;
+      if (fields.relationship) {
+        const open = relationshipTaskId ? await tx.task.findFirst({ where: { id: relationshipTaskId, status: { notIn: ["COMPLETED", "CANCELLED"] } }, select: { id: true } }) : null;
+        if (!open) {
+          const setting = await tx.workflowSetting.findUnique({ where: { key: "relationship-owner" } });
+          const configured = (setting?.value as { userId?: string })?.userId;
+          const owner = configured ? await tx.user.findUnique({ where: { id: configured }, select: { id: true } }) : process.env.INSTANCE_BRAND === "insider" ? await tx.user.findFirst({ where: { email: { equals: "gabriel@insidermidia.com.br", mode: "insensitive" } }, select: { id: true } }) : { id: auth.id };
+          if (!owner) throw new Error("Configure o responsável pelo relacionamento antes de sinalizar.");
+          const task = await tx.task.create({ data: { title: `Relacionamento: ${client.name}`, clientId, createdById: auth.id, type: "tarefa_generica", description: fields.observation || "Cliente sinalizado na tabela de acompanhamento.", extraFields: { taskCategory: "gestao_projetos", relationshipFollowUp: true }, assignees: { create: { userId: owner.id } } } });
+          relationshipTaskId = task.id;
+          await tx.notification.create({ data: { userId: owner.id, type: "TASK_UPDATE", title: `Acompanhar relacionamento: ${client.name}`, taskId: task.id, clientId, dedupeKey: `relationship:${task.id}` } });
+        }
+      }
+      const checked = typeof body.checked === "boolean" ? body.checked : null;
+      const review = checked === true ? { checkedCycle: reviewCycle(), checkedAt: new Date(), checkedBy: auth.name } : checked === false ? { checkedCycle: null, checkedAt: null, checkedBy: null } : {};
+      if (checked === true) await tx.clientOperationReview.upsert({ where: { clientId_cycle: { clientId, cycle: reviewCycle() } }, create: { clientId, cycle: reviewCycle(), checkedAt: new Date(), checkedBy: auth.name, snapshot: fields }, update: { checkedAt: new Date(), checkedBy: auth.name, snapshot: fields } });
+      return tx.clientOperations.upsert({ where: { clientId }, create: { clientId, fields, relationshipTaskId, ...review, version: 1 }, update: { fields, relationshipTaskId, ...review, version: { increment: 1 } } });
+    });
+    return Response.json(result);
+  } catch (error) { return workflowError(error); }
+}

@@ -22,6 +22,7 @@ export interface TaskAttachmentData {
 }
 
 export interface TaskData {
+  _compact?: boolean;
   id: string;
   title: string;
   type: string | null;
@@ -46,7 +47,7 @@ export interface TaskData {
   projectId: string | null;
   project?: { id: string; name: string } | null;
   labelIds: string[];
-  _count?: { updates: number };
+  _count?: { updates: number; attachments?: number };
   createdBy: { id: string; name: string };
   descriptionUpdatedBy?: { id: string; name: string } | null;
   descriptionUpdatedAt?: string | null;

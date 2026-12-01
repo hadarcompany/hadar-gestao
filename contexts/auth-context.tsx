@@ -1,5 +1,7 @@
 "use client";
 
+import { clearLookups } from "@/lib/lookup-client";
+
 import {
   createContext,
   useContext,
@@ -53,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
+      clearLookups();
       setUser(session?.user ? parseUser(session.user) : null);
       setIsLoading(false);
       if (session?.user) loadProfile();
@@ -61,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      clearLookups();
       setUser(session?.user ? parseUser(session.user) : null);
       setIsLoading(false);
       if (session?.user) loadProfile();

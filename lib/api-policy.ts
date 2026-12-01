@@ -14,6 +14,8 @@ export function hasGlobalTaskAccess(auth: AuthUser, write = false) {
 export function canAccessApi(auth: AuthUser, route: string, method: string, search = new URLSearchParams()) {
   const read = method === "GET" || method === "HEAD";
   if (route.startsWith("/api/accesses")) return false;
+  // This is the internal staff room; client capability links have no session.
+  if (route === "/api/team-chat") return true;
   const module = (key: ModuleKey) => read ? canView(auth, key) : canEdit(auth, key);
   const any = (keys: ModuleKey[]) => keys.some(module);
   if (route.startsWith("/api/tasks")) return any(read ? TASK_READ : TASK_EDIT);

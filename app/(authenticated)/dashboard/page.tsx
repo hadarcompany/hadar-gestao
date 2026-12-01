@@ -1,5 +1,7 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { ClientIdentity } from "@/components/clients/client-identity";
 import Link from "next/link";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -70,8 +72,8 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/users").then((r) => r.json()).then(setUsers);
-    fetch("/api/clients?view=lookup").then((r) => r.json()).then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
+    lookupJson("/api/users").then(setUsers);
+    lookupJson("/api/clients?view=lookup").then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

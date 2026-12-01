@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Params={params:Promise<{token:string}>};
 export async function GET(_req:NextRequest,{params}:Params) {
-  try {const {token}=await params, link=await getMaterialLink(token);return Response.json({company:link.client.name},{headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});}
+  try {const {token}=await params, link=await getMaterialLink(token);return Response.json({company:link.client?.name || ""},{headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});}
   catch(e){return materialErrorResponse(e);}
 }
 export async function POST(req:NextRequest,{params}:Params) {

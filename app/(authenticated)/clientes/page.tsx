@@ -17,6 +17,11 @@ import { formatDateBR } from "@/lib/dates";
 import { WeeklyDemandPanel } from "@/components/clients/weekly-demand-panel";
 import { ClientChatPanel } from "@/components/clients/client-chat-panel";
 import { IMAGE_FILE_ACCEPT } from "@/lib/image-files";
+import { OperationsTable } from "@/components/clients/operations-table";
+import { AsaasSyncControl } from "@/components/clients/asaas-sync-control";
+import { AsaasCustomerPanel } from "@/components/clients/asaas-customer-panel";
+import { DocumentsPanel } from "@/components/clients/documents-panel";
+import { AgencyMaterialForm } from "@/components/materials/agency-material-form";
 import { ClientMaterialLink } from "@/components/materials/client-material-link";
 
 interface ServiceData {
@@ -36,6 +41,7 @@ interface ServiceData {
 
 interface ClientData {
   id: string; name: string; email?: string; phone?: string;
+  cpfCnpj?: string | null; asaasCustomerId?: string | null;
   driveLink?: string; contractLink?: string; briefing?: string;
   status: string; contractStartDate?: string; renewalDate?: string;
   classification?: "MRR" | "FREELA" | null;
@@ -72,6 +78,7 @@ const interactionLabels: Record<string, string> = {
 };
 
 export default function ClientesPage() {
+  const [view, setView] = useState<"clients" | "traffic">("clients");
   const [clients, setClients] = useState<ClientData[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -79,10 +86,11 @@ export default function ClientesPage() {
   const [showDetail, setShowDetail] = useState(false);
 
   // Controle de Abas no Modal de Detalhes
-  const [activeTab, setActiveTab] = useState<"GERAL" | "SERVICOS" | "DEMANDA" | "CHAT" | "INTERACOES" | "BRANDING">("GERAL");
+  const [activeTab, setActiveTab] = useState<"GERAL" | "SERVICOS" | "DEMANDA" | "CHAT" | "INTERACOES" | "BRANDING" | "ARQUIVOS">("GERAL");
 
   // Create form
   const [formName, setFormName] = useState("");
+  const [formCpf, setFormCpf] = useState("");
   const [formEmail, setFormEmail] = useState("");
   const [formPhone, setFormPhone] = useState("");
   const [formDrive, setFormDrive] = useState("");
@@ -103,6 +111,7 @@ export default function ClientesPage() {
   // Edit client
   const [editMode, setEditMode] = useState(false);
   const [editName, setEditName] = useState("");
+  const [editCpf, setEditCpf] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editDrive, setEditDrive] = useState("");
@@ -151,7 +160,7 @@ export default function ClientesPage() {
   }
 
   function resetForm() {
-    setFormName(""); setFormEmail(""); setFormPhone(""); setFormDrive("");
+    setFormName(""); setFormCpf(""); setFormEmail(""); setFormPhone(""); setFormDrive("");
     setFormContract(""); setFormBriefing(""); setFormStatus("ACTIVE");
     setFormStartDate(""); setFormRenewalDate(""); setFormClassification("");
   }
@@ -164,7 +173,7 @@ export default function ClientesPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: formName, email: formEmail || null, phone: formPhone || null,
+          name: formName, cpfCnpj: formCpf || null, email: formEmail || null, phone: formPhone || null,
           driveLink: formDrive || null, contractLink: formContract || null,
           briefing: formBriefing || null, status: formStatus,
           contractStartDate: formStartDate || null, renewalDate: formRenewalDate || null,
@@ -199,7 +208,7 @@ export default function ClientesPage() {
 
   function startEditClient() {
     if (!selectedClient) return;
-    setEditName(selectedClient.name);
+    setEditName(selectedClient.name); setEditCpf(selectedClient.cpfCnpj || "");
     setEditEmail(selectedClient.email || "");
     setEditPhone(selectedClient.phone || "");
     setEditDrive(selectedClient.driveLink || "");
@@ -220,7 +229,7 @@ export default function ClientesPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: editName, email: editEmail || null, phone: editPhone || null,
+          name: editName, cpfCnpj: editCpf || null, email: editEmail || null, phone: editPhone || null,
           driveLink: editDrive || null, contractLink: editContract || null,
           briefing: editBriefing || null, status: editStatus,
           contractStartDate: editStartDate || null, renewalDate: editRenewalDate || null,
@@ -319,7 +328,9 @@ export default function ClientesPage() {
           <p className="text-gray-400 mt-1">{clients.length} clientes na agência</p>
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
+          <AgencyMaterialForm />
+          <AsaasSyncControl />
           <button
             onClick={() => { resetForm(); setShowCreate(true); }}
             className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-accent hover:bg-accent-dark text-white rounded-xl transition-colors shadow-lg shadow-[#FF5A00]/20"
@@ -330,6 +341,8 @@ export default function ClientesPage() {
         </div>
       </div>
 
+      <div role="tablist" aria-label="Visualização dos clientes" className="mb-6 flex gap-2 border-b border-gray-200 pb-3">{([["clients", "Clientes"], ["traffic", "Tráfego e relacionamento"]] as const).map(([key,label]) => <button key={key} role="tab" aria-selected={view===key} onClick={()=>setView(key)} className={`rounded-lg px-4 py-2 text-sm font-medium ${view===key ? "bg-accent/10 text-accent-dark" : "text-gray-600 hover:bg-gray-100"}`}>{label}</button>)}</div>
+      {view === "traffic" ? <OperationsTable /> : <>
       {renewalAlerts.length > 0 && (
         <div className="bg-accent/10 border border-accent/20 rounded-2xl p-4 mb-6 flex items-start gap-3 backdrop-blur-sm">
           <AlertCircle className="text-accent shrink-0 mt-0.5" size={18} />
@@ -409,9 +422,11 @@ export default function ClientesPage() {
         </div>
       )}
 
+      </>}
       {/* CREATE MODAL - Atualizado para IDV */}
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Novo Cliente" size="lg">
         <div className="space-y-4">
+          <Input label="CPF/CNPJ" value={formCpf} onChange={e=>setFormCpf(e.target.value)} placeholder="Para vincular ao Asaas" />
           <Input label="Nome do Cliente" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="Nome da empresa" required />
           <div className="grid grid-cols-2 gap-4">
             <Input label="Email" type="email" value={formEmail} onChange={(e) => setFormEmail(e.target.value)} />
@@ -492,6 +507,7 @@ export default function ClientesPage() {
             <div className="flex gap-1 border-b border-gray-200 overflow-x-auto pb-[1px]">
               {[
                 { id: "GERAL", label: "Visão Geral", icon: FileText },
+                { id: "ARQUIVOS", label: "Arquivos", icon: FileText },
                 { id: "SERVICOS", label: "Serviços", icon: Briefcase },
                 { id: "DEMANDA", label: "Demanda Semanal", icon: CalendarClock },
                 { id: "CHAT", label: "Chat Interno", icon: MessageCircle },
@@ -515,12 +531,14 @@ export default function ClientesPage() {
             {/* CONTEÚDO DAS ABAS */}
             <div className="min-h-[300px] pb-4">
 
+              {activeTab === "ARQUIVOS" && <DocumentsPanel key={selectedClient.id} clientId={selectedClient.id} />}
               {/* ABA: VISÃO GERAL */}
               {activeTab === "GERAL" && (
                 <div className="space-y-6 animate-in fade-in">
                   {!editMode ? (
                     <>
                       <ClientMaterialLink key={selectedClient.id} clientId={selectedClient.id} />
+                      <AsaasCustomerPanel key={`asaas-${selectedClient.id}`} client={selectedClient} onUpdated={()=>{}} />
                       <div className="flex justify-end">
                         <button onClick={startEditClient}
                           className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-accent bg-accent/10 hover:bg-accent/20 rounded-lg transition-colors">
@@ -578,7 +596,8 @@ export default function ClientesPage() {
                     </>
                   ) : (
                     <div className="space-y-4">
-                      <Input label="Nome do Cliente" value={editName} onChange={(e) => setEditName(e.target.value)} />
+                      <Input label="CPF/CNPJ" value={editCpf} onChange={e=>setEditCpf(e.target.value)} />
+                        <Input label="Nome do Cliente" value={editName} onChange={(e) => setEditName(e.target.value)} />
                       <div className="grid grid-cols-2 gap-4">
                         <Input label="Email" type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
                         <Input label="Telefone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />

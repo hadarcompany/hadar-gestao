@@ -1,5 +1,7 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -204,7 +206,7 @@ export function NotificationBell() {
     try {
       const [taskRes] = await Promise.all([
         fetch(`/api/tasks/${n.taskId}`),
-        users.length ? null : fetch("/api/users").then((r) => r.json()).then(setUsers).catch(() => {}),
+        users.length ? null : lookupJson("/api/users").then(setUsers).catch(() => {}),
         clients.length
           ? null
           : fetch("/api/clients")

@@ -1,5 +1,7 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { useState, useEffect, useCallback, useRef } from "react";
 import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
 import { Avatar } from "@/components/ui/avatar";
@@ -49,7 +51,7 @@ export function ClientChatPanel({ clientId }: { clientId: string }) {
 
   useEffect(() => {
     fetchMessages();
-    fetch("/api/users").then((r) => r.json()).then(setUsers);
+    lookupJson("/api/users").then(setUsers);
     fetch(`/api/tasks?clientId=${clientId}`).then((r) => r.json()).then((d) =>
       setClientTasks((Array.isArray(d) ? d : []).map((t: TaskData) => ({ id: t.id, title: t.title, status: t.status })))
     );
