@@ -33,7 +33,7 @@ export default function ConfiguracoesPage() {
       <h1 className="text-xl font-bold text-gray-900 tracking-tight mb-5">Configurações</h1>
 
       <div className="flex flex-col md:flex-row gap-6">
-        <nav className="flex md:block w-full md:w-52 shrink-0 gap-1 md:space-y-1 overflow-x-auto" aria-label="Configurações">
+        <nav className="flex flex-wrap md:block w-full md:w-52 shrink-0 gap-1 md:space-y-1" aria-label="Configurações">
           {tabs.filter((t) => !t.adminOnly || isAdmin).map((t) => (
             <button
               key={t.key}
