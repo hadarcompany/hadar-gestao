@@ -222,6 +222,7 @@ export const STATUS_OPTIONS = [
   { value: "PENDING", label: "A Fazer", color: "bg-gray-400/20 text-gray-500" },
   { value: "IN_PROGRESS", label: "Em Progresso", color: "bg-blue-500/20 text-blue-600" },
   { value: "IN_REVIEW", label: "Aguardando Aprovação", color: "bg-purple-500/20 text-purple-600" },
+  { value: "APPROVED", label: "Aprovado", color: "bg-teal-100 text-teal-800" },
   { value: "COMPLETED", label: "Concluída", color: "bg-emerald-500/20 text-emerald-600" },
   { value: "CANCELLED", label: "Cancelada", color: "bg-red-500/20 text-red-600" },
 ];

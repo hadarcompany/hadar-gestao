@@ -21,6 +21,8 @@ import { IMAGE_FILE_ACCEPT, isImageFile } from "@/lib/image-files";
 import { addTaskImages, transferredFiles } from "@/lib/task-images";
 import { Plus, Trash2, GripVertical, ImagePlus, X } from "lucide-react";
 import { TaskCategoryField } from "@/components/tasks/task-category-field";
+import { TaskRecurrenceFields } from "@/components/tasks/task-recurrence-fields";
+import type { Recurrence } from "@/lib/workflows/schedule";
 
 interface User { id: string; name: string; email?: string | null; }
 interface Client { id: string; name: string; }
@@ -43,6 +45,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
   const [loading, setLoading] = useState(false);
   const [taskType, setTaskType] = useState<string>("");
   const [category, setCategory] = useState("");
+  const [recurrence, setRecurrence] = useState<Recurrence | null>(null);
   const [title, setTitle] = useState("");
   const [clientId, setClientId] = useState("");
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
@@ -91,7 +94,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
   // Reset on open
   useEffect(() => {
     if (open) {
-      setTaskType(""); setCategory(""); setTitle(""); setClientId(initialClientId || ""); setAssigneeIds([]);
+      setTaskType(""); setCategory(""); setRecurrence(null); setTitle(""); setClientId(initialClientId || ""); setAssigneeIds([]);
       setAssigneesTouched(false); setArea(""); setProjectId(initialProjectId || "");
       setStatus("PENDING"); setPriority("MEDIUM"); setStartDate(""); setDueDate(initialDueDate || "");
       setPublishDate(initialPublishDate || ""); setIsExtra(false);
@@ -159,6 +162,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
     setUploadError(null);
 
     try {
+      if (recurrence && !dueDate) throw new Error("Informe a Data Entrega da primeira tarefa antes de ativar a repetição.");
       if (!createdTaskId.current) {
         const res = await fetch("/api/tasks", {
           method: "POST",
@@ -171,6 +175,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
             checklist, extraFields: category ? { ...extraFields, taskCategory: category } : Object.keys(extraFields).length > 0 ? extraFields : null,
             tags, clientId: clientId || null, assigneeIds,
             area: area || null, projectId: projectId || null,
+            workflow: recurrence ? { recurrence, leadMinutes: null, dueTime: recurrence.time } : null,
           }),
         });
 
@@ -335,6 +340,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
           <Input label="Data Início" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           <Input label="Data Entrega" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </div>
+        <TaskRecurrenceFields value={recurrence} onChange={setRecurrence} disabled={loading} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input

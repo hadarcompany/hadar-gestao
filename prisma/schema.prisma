@@ -17,6 +17,7 @@ enum TaskStatus {
   PENDING
   IN_PROGRESS
   IN_REVIEW
+  APPROVED
   COMPLETED
   CANCELLED
 }
@@ -198,6 +199,10 @@ model User {
   projectTemplates     ProjectTemplate[]
   teamMessages         TeamMessage[]
   teamPresence         TeamPresence?
+  directMessagesSent   TeamDirectMessage[] @relation("DirectAuthor")
+  directMessagesReceived TeamDirectMessage[] @relation("DirectRecipient")
+  directReads          TeamDirectRead[] @relation("DirectReader")
+  directReadPeers      TeamDirectRead[] @relation("DirectPeer")
   clientDocuments      ClientDocument[]
 
   @@map("users")
@@ -1305,4 +1310,29 @@ model TeamPresence {
   lastSeenAt DateTime @default(now())
   lastReadAt DateTime @default(now())
   @@map("team_presence")
+}
+
+// A separate table keeps old deployments/rollbacks from exposing private messages.
+model TeamDirectMessage {
+  id String @id @default(cuid())
+  requestId String @unique
+  authorId String
+  author User @relation("DirectAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient User @relation("DirectRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  content String
+  createdAt DateTime @default(now())
+  @@index([authorId, recipientId, createdAt, id])
+  @@index([recipientId, createdAt])
+  @@map("team_direct_messages")
+}
+
+model TeamDirectRead {
+  userId String
+  user User @relation("DirectReader", fields: [userId], references: [id], onDelete: Cascade)
+  peerId String
+  peer User @relation("DirectPeer", fields: [peerId], references: [id], onDelete: Cascade)
+  lastReadAt DateTime
+  @@id([userId, peerId])
+  @@map("team_direct_reads")
 }

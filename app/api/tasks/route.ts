@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { hasGlobalTaskAccess } from "@/lib/api-policy";
 import { TASK_FIELDS, pickWritableFields } from "@/lib/security-input";
+import { labelAssignment, labelIdsInput, notifyLabelAssignment } from "@/lib/workflows/label-assignment";
+import { newTaskWorkflow, createTaskWorkflow } from "@/lib/workflows/new-task-workflow";
 
 export async function GET(req: NextRequest) {
   const auth = await getServerAuth();
@@ -67,7 +69,14 @@ export async function POST(req: NextRequest) {
     extraFields, tags, clientId, assigneeIds, area, projectId,
   } = body;
 
-  const task = await prisma.task.create({
+  let config: ReturnType<typeof newTaskWorkflow>, labels: string[];
+  try { config = newTaskWorkflow(body.workflow); labels = body.labelIds === undefined ? [] : labelIdsInput(body.labelIds); }
+  catch (error) { return NextResponse.json({ error: (error as Error).message }, { status: 400 }); }
+  if (assigneeIds !== undefined && (!Array.isArray(assigneeIds) || assigneeIds.some((id: unknown) => typeof id !== "string" || !id))) return NextResponse.json({ error: "Responsáveis inválidos." }, { status: 400 });
+  const task = await prisma.$transaction(async tx => {
+    const automatic = await labelAssignment(tx, [], labels);
+    const assigned = automatic ?? [...new Set<string>(assigneeIds || [])];
+    const task = await tx.task.create({
     data: {
       title,
       type: type || null,
@@ -84,16 +93,23 @@ export async function POST(req: NextRequest) {
       checklist: checklist || null,
       extraFields: extraFields || null,
       tags: tags || [],
+      labelIds: labels,
+      completedAt: status === "COMPLETED" ? new Date() : null,
       clientId: clientId || null,
       createdById: auth.id,
       descriptionUpdatedById: description ? auth.id : null,
       descriptionUpdatedAt: description ? new Date() : null,
       assignees: {
-        create: (assigneeIds || []).map((userId: string) => ({ userId })),
+        create: assigned.map((userId: string) => ({ userId })),
       },
     },
     include: TASK_INCLUDE,
   });
+
+    if (config) await createTaskWorkflow(tx, task, auth.id, config);
+    if (automatic) await notifyLabelAssignment(tx, task, automatic, []);
+    return task;
+  }, { timeout: 15000 });
 
   if (task.description) {
     try {

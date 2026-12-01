@@ -545,27 +545,27 @@ export default function ClientesPage() {
                           <Pencil size={12} /> Editar Cliente
                         </button>
                       </div>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                         {selectedClient.email && (
-                          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200/50">
+                          <div className="min-w-0 bg-gray-50 p-4 rounded-xl border border-gray-200/50">
                             <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-1">Email</span>
-                            <span className="text-sm text-gray-800 font-medium">{selectedClient.email}</span>
+                            <span className="block break-all text-sm text-gray-800 font-medium">{selectedClient.email}</span>
                           </div>
                         )}
                         {selectedClient.phone && (
-                          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200/50">
+                          <div className="min-w-0 bg-gray-50 p-4 rounded-xl border border-gray-200/50">
                             <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-1">Telefone</span>
                             <span className="text-sm text-gray-800 font-medium">{selectedClient.phone}</span>
                           </div>
                         )}
                         {selectedClient.contractStartDate && (
-                          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200/50">
+                          <div className="min-w-0 bg-gray-50 p-4 rounded-xl border border-gray-200/50">
                             <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-1">Início</span>
                             <span className="text-sm text-gray-800 font-medium">{formatDateBR(selectedClient.contractStartDate)}</span>
                           </div>
                         )}
                         {selectedClient.renewalDate && (
-                          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200/50">
+                          <div className="min-w-0 bg-gray-50 p-4 rounded-xl border border-gray-200/50">
                             <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-1">Renovação</span>
                             <span className="text-sm text-gray-800 font-medium">{formatDateBR(selectedClient.renewalDate)}</span>
                           </div>

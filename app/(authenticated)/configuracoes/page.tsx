@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
-import { Users2, UserCircle, Plug } from "lucide-react";
+import { Users2, UserCircle, Plug, Workflow } from "lucide-react";
+import { TaskAutomationsPanel } from "@/components/settings/task-automations-panel";
 import { cn } from "@/lib/utils";
 import EquipePage from "@/app/(authenticated)/equipe/page";
 import { MeuPerfilPanel } from "@/components/settings/meu-perfil-panel";
 import { IntegrationsPanel } from "@/components/settings/integrations-panel";
 
-type Tab = "perfil" | "equipe" | "integracoes";
+type Tab = "perfil" | "equipe" | "integracoes" | "automacoes";
 
 export default function ConfiguracoesPage() {
   const { user } = useAuth();
@@ -17,13 +18,14 @@ export default function ConfiguracoesPage() {
 
   useEffect(() => {
     const selected = new URLSearchParams(window.location.search).get("tab");
-    if (selected === "integracoes" || selected === "equipe" || selected === "perfil") setTab(selected);
+    if (selected === "integracoes" || selected === "equipe" || selected === "perfil" || selected === "automacoes") setTab(selected);
   }, []);
 
   const tabs: { key: Tab; label: string; icon: typeof UserCircle; adminOnly?: boolean }[] = [
     { key: "perfil", label: "Meu Perfil", icon: UserCircle },
     { key: "equipe", label: "Equipe", icon: Users2, adminOnly: true },
     { key: "integracoes", label: "Integrações", icon: Plug, adminOnly: true },
+    { key: "automacoes", label: "Etiquetas e automações", icon: Workflow, adminOnly: true },
   ];
 
   return (
@@ -51,6 +53,7 @@ export default function ConfiguracoesPage() {
           {tab === "perfil" && <MeuPerfilPanel />}
           {tab === "equipe" && isAdmin && <EquipePage />}
           {tab === "integracoes" && isAdmin && <IntegrationsPanel />}
+          {tab === "automacoes" && isAdmin && <TaskAutomationsPanel />}
         </div>
       </div>
     </div>

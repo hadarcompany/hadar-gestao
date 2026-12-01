@@ -19,14 +19,15 @@ export function StatusBadge({ status, onChange }: { status: string; onChange?: (
         type="button"
         disabled={!onChange}
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
-        title={onChange ? "Alterar status" : undefined}
+        title={current?.label ?? status}
+        aria-label={onChange ? `Alterar status: ${current?.label ?? status}` : undefined}
         className={cn(
-          "shrink-0 inline-flex items-center gap-0.5 text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap transition-opacity",
+          "max-w-full inline-flex items-center gap-0.5 text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap transition-opacity",
           current?.color ?? "bg-gray-100 text-gray-600",
           onChange && "hover:opacity-80"
         )}
       >
-        {current?.label ?? status}
+        <span className="truncate">{current?.label ?? status}</span>
         {onChange && <ChevronDown size={10} className="opacity-60" />}
       </button>
       {onChange && (

@@ -134,8 +134,8 @@ export default function MeuTrabalhoPage() {
   }, [fetchTasks, fetchNotifications]);
 
   const scopedTasks = useMemo(
-    () => tasks.filter(t => (!clientFilter || t.clientId === clientFilter) && (!categoryFilter || taskCategory(t) === categoryFilter)),
-    [tasks, clientFilter, categoryFilter]
+    () => tasks.filter(t => t.assignees.some(a => a.user.id === user?.id) && (!clientFilter || t.clientId === clientFilter) && (!categoryFilter || taskCategory(t) === categoryFilter)),
+    [tasks, clientFilter, categoryFilter, user?.id]
   );
 
   const buckets = useMemo(() => {
