@@ -54,8 +54,8 @@ export function TaskListHeader({
   return (
     <div className="flex items-center gap-3 px-3 py-2 bg-gray-50 border-b border-gray-200 text-[11px] font-semibold uppercase tracking-wide text-gray-400 select-none">
       <span className="w-[17px] shrink-0" />
-      {isVisible("status") && <Col k="status" label="Status" className="w-[84px] shrink-0" />}
-      {isVisible("priority") && <Col k="priority" label="Prioridade" className="w-[78px] shrink-0" />}
+      {isVisible("status") && <Col k="status" label="Status" className="w-[120px] shrink-0" />}
+      {isVisible("priority") && <Col k="priority" label="Prioridade" className="w-[88px] shrink-0" />}
       <Col k="title" label="Tarefa" className="flex-1 min-w-0" />
       {showLabels && isVisible("labels") && <span className="hidden lg:block w-[240px] shrink-0">Etiquetas</span>}
       {showClient && isVisible("client") && <Col k="client" label="Cliente" className="hidden sm:flex w-28 shrink-0" />}

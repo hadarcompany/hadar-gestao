@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { TeamUnreadBadge } from "@/components/team-unread-badge";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,7 @@ const NAV_CATEGORIES: NavCategory[] = [
       { href: "/tarefas", label: "Tarefas", icon: CheckSquare, permKey: "tarefas" },
       { href: "/projetos", label: "Projetos", icon: FolderKanban, permKey: "tarefas" },
       { href: "/meu-trabalho", label: "Meu Trabalho", icon: Briefcase, permKey: "meu-trabalho" },
+      { href: "/chat-equipe", label: "Chat da equipe", icon: MessageCircle },
       { href: "/calendario", label: "Calendário", icon: Calendar, permKey: "calendario" },
       { href: "/publicacoes", label: "Publicações", icon: Megaphone, permKey: "publicacoes" },
       { href: "/minha-semana", label: "Minha Semana", icon: CalendarDays, permKey: "minha-semana" },
@@ -195,6 +197,7 @@ export function Sidebar() {
                       >
                         <item.icon size={18} className={cn("shrink-0", isActive ? "text-accent-dark" : "text-gray-400")} />
                         {!collapsed && <span>{item.label}</span>}
+                        {!collapsed && item.href === "/chat-equipe" && <TeamUnreadBadge />}
                       </Link>
                     );
                   })}

@@ -1,5 +1,7 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -51,7 +53,7 @@ export default function PipelinePage() {
 
   useEffect(() => {
     fetchLeads();
-    fetch("/api/users").then((r) => r.json()).then(setUsers);
+    lookupJson("/api/users").then(setUsers);
   }, [fetchLeads]);
 
   const byStage = useMemo(() => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
@@ -11,6 +13,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { type TaskData } from "@/lib/types";
 import { getTaskBucket, getTodayKey } from "@/lib/dates";
 import { groupWorkTasks, type WorkPeriod } from "@/lib/my-work";
+import { TASK_CATEGORIES, taskCategory } from "@/lib/task-category";
 import { sortTasks, type SortKey, type SortState } from "@/lib/task-sort";
 import {
   Loader2, Plus, Bell, CheckSquare, AtSign, ArrowLeftRight, ExternalLink, Check, CheckCheck,
@@ -58,11 +61,16 @@ export default function MeuTrabalhoPage() {
   const [tasks, setTasks] = useState<TaskData[]>([]);
   const [clients, setClients] = useState<ClientInfo[]>([]);
   const [users, setUsers] = useState<{ id: string; name: string; image?: string | null }[]>([]);
+  const [taskError, setTaskError] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState<TaskData | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [tab, setTab] = useState<TabKey>("ALL");
   const [clientFilter, setClientFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [completedCount, setCompletedCount] = useState(0);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [sort, setSort] = useState<SortState>({ key: "dueDate", dir: "asc" });
   // Clientes nascem fechados na aba Concluídas: as tarefas aparecem ao clicar no cliente.
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -81,14 +89,27 @@ export default function MeuTrabalhoPage() {
 
   const fetchTasks = useCallback(async () => {
     if (!user?.id) return;
-    setLoading(true);
+    setLoading(true); setTaskError("");
     try {
-      const res = await fetch(`/api/tasks?assigneeId=${user.id}`);
-      setTasks(await res.json());
-    } finally {
+      const res = await fetch(`/api/tasks?assigneeId=${user.id}&scope=active&view=compact`);
+      if (!res.ok) throw new Error("Não foi possível carregar as tarefas.");
+      const rows = await res.json();
+      setTasks(previous => [...previous.filter(t => t.status === "COMPLETED"), ...(Array.isArray(rows) ? rows : [])]);
+    } catch { setTaskError("Não foi possível carregar as tarefas. Tente atualizar a página."); } finally {
       setLoading(false);
     }
   }, [user?.id]);
+
+  useEffect(() => {
+    if (tab !== "COMPLETED" || historyLoaded || !user?.id) return;
+    const controller = new AbortController();
+    setHistoryLoading(true);
+    fetch(`/api/tasks?assigneeId=${user.id}&status=COMPLETED&view=compact`, { signal: controller.signal })
+      .then(async r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(rows => { setTasks(previous => [...previous.filter(t => t.status !== "COMPLETED"), ...rows]); setHistoryLoaded(true); })
+      .catch(() => { if (!controller.signal.aborted) setTaskError("Não foi possível carregar as concluídas. Tente abrir a aba novamente."); }).finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
+    return () => controller.abort();
+  }, [tab, historyLoaded, user?.id]);
 
   const fetchNotifications = useCallback(async () => {
     setNotifLoading(true);
@@ -104,16 +125,17 @@ export default function MeuTrabalhoPage() {
 
   useEffect(() => {
     fetchTasks();
+    if(user?.id) fetch(`/api/tasks?assigneeId=${user.id}&summary=1`).then(r=>r.json()).then(counts=>setCompletedCount(counts.COMPLETED || 0)).catch(()=>{});
     fetchNotifications();
-    fetch("/api/clients").then((r) => r.json()).then((d) =>
+    lookupJson("/api/clients?view=lookup").then((d) =>
       setClients(d.map((c: ClientInfo) => ({ id: c.id, name: c.name, status: c.status })))
     );
-    fetch("/api/users").then((r) => r.json()).then(setUsers);
+    lookupJson("/api/users").then(setUsers);
   }, [fetchTasks, fetchNotifications]);
 
   const scopedTasks = useMemo(
-    () => (clientFilter ? tasks.filter((t) => t.clientId === clientFilter) : tasks),
-    [tasks, clientFilter]
+    () => tasks.filter(t => (!clientFilter || t.clientId === clientFilter) && (!categoryFilter || taskCategory(t) === categoryFilter)),
+    [tasks, clientFilter, categoryFilter]
   );
 
   const buckets = useMemo(() => {
@@ -131,7 +153,7 @@ export default function MeuTrabalhoPage() {
   }, [scopedTasks, todayKey]);
 
   const totalActive = buckets.ALL.length;
-  const totalDone = buckets.COMPLETED.filter((t) => t.status === "COMPLETED").length;
+  const totalDone = historyLoaded || clientFilter || categoryFilter ? buckets.COMPLETED.length : completedCount;
   const completionRate = totalActive + totalDone > 0 ? Math.round((totalDone / (totalActive + totalDone)) * 100) : 0;
 
   const displayedTasks = useMemo(() => sortTasks(buckets[tab], sort), [buckets, tab, sort]);
@@ -350,7 +372,7 @@ export default function MeuTrabalhoPage() {
                 >
                   {t.label}
                   <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full", tab === t.key ? "bg-accent/20" : "bg-gray-100")}>
-                    {buckets[t.key].length}
+                    {t.key === "COMPLETED" && !historyLoaded ? completedCount : buckets[t.key].length}
                   </span>
                 </button>
               ))}
@@ -368,6 +390,9 @@ export default function MeuTrabalhoPage() {
                   {(tab === "COMPLETED" ? allExpanded : periodsExpanded) ? "Recolher" : "Expandir"}
                 </button>
               )}
+              <select aria-label="Filtrar por categoria" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="max-w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-600">
+                <option value="">Todas as categorias</option>{TASK_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
               <select
                 aria-label="Filtrar por cliente"
                 value={clientFilter}
@@ -386,7 +411,8 @@ export default function MeuTrabalhoPage() {
             </div>
           </div>
 
-          {loading ? (
+          {taskError && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{taskError}</p>}
+          {loading || (tab === "COMPLETED" && historyLoading) ? (
             <div className="flex items-center justify-center py-16 bg-white border border-gray-200 rounded-xl"><Loader2 size={24} className="animate-spin text-accent" /></div>
           ) : displayedTasks.length === 0 ? (
             <p className="text-xs text-gray-400 text-center py-14 bg-white border border-gray-200 rounded-xl">Nenhuma tarefa nesta aba.</p>

@@ -1,5 +1,7 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
 import { SelectField } from "@/components/ui/select-field";
@@ -53,8 +55,8 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     fetchProjects();
-    fetch("/api/users").then((r) => r.json()).then(setUsers);
-    fetch("/api/clients").then((r) => r.json()).then((d) =>
+    lookupJson("/api/users").then(setUsers);
+    lookupJson("/api/clients?view=lookup").then((d) =>
       setClients(d.map((c: { id: string; name: string; status: string }) => ({ id: c.id, name: c.name, status: c.status })))
     );
   }, [fetchProjects]);

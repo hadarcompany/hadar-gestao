@@ -47,34 +47,35 @@ async function getEffectiveDemand(clientId: string, week: WeekWindow): Promise<R
   return byType;
 }
 
-export async function getCalendarWeeks(params: { clientId: string | null; anchorWeekStart: string; count: number }) {
+export async function getCalendarWeeks(params: { clientId: string | null; anchorWeekStart: string; count: number; dateField?: "dueDate" | "publishDate" }) {
   const { clientId, anchorWeekStart, count } = params;
+  const dateField = params.dateField || "publishDate";
   const windows = buildWeekWindows(anchorWeekStart, count);
   const overallStart = dateKeyToUTCDate(windows[0].start);
   const overallEnd = dateKeyToUTCEndOfDay(windows[windows.length - 1].end);
 
   const tasks = await prisma.task.findMany({
     where: {
-      publishDate: { gte: overallStart, lte: overallEnd },
+      [dateField]: { gte: overallStart, lte: overallEnd },
       ...(clientId ? { clientId } : {}),
     },
     include: {
       client: { select: { id: true, name: true } },
       assignees: { include: { user: { select: { id: true, name: true } } } },
     },
-    orderBy: { publishDate: "asc" },
+    orderBy: { [dateField]: "asc" },
   });
 
   const weeks = await Promise.all(
     windows.map(async (win) => {
       const weekTasks = tasks.filter((t) => {
-        if (!t.publishDate) return false;
-        const key = getMondayOfWeek(t.publishDate.toISOString().slice(0, 10));
+        if (!t[dateField]) return false;
+        const key = getMondayOfWeek(t[dateField]!.toISOString().slice(0, 10));
         return key === win.start;
       });
 
       let comparison: DemandComparison[] | null = null;
-      if (clientId) {
+      if (clientId && dateField === "publishDate") {
         const demand = await getEffectiveDemand(clientId, win);
         const hasAnyDemand = Object.keys(demand).length > 0;
         comparison = hasAnyDemand

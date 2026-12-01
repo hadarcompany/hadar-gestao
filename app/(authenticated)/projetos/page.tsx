@@ -1,7 +1,10 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/contexts/auth-context";
+import { TemplateManager } from "@/components/projects/template-manager";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,7 +53,7 @@ export default function ProjetosPage() {
   const fetchProjects = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(includeOnboarding ? "/api/projects" : "/api/projects?kind=GERAL");
+      const res = await fetch(includeOnboarding ? "/api/projects?view=compact" : "/api/projects?kind=GERAL&view=compact");
       if (res.ok) setProjects(await res.json());
     } finally {
       setLoading(false);
@@ -60,8 +63,8 @@ export default function ProjetosPage() {
   useEffect(() => { fetchProjects(); }, [fetchProjects]);
 
   useEffect(() => {
-    fetch("/api/users").then((r) => r.json()).then(setUsers);
-    fetch("/api/clients").then((r) => r.json()).then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
+    lookupJson("/api/users").then(setUsers);
+    lookupJson("/api/clients?view=lookup").then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
   }, []);
 
   // Em aberto primeiro, depois pelo prazo mais próximo.
@@ -154,7 +157,8 @@ export default function ProjetosPage() {
           <h1 className="text-xl font-bold text-gray-900 tracking-tight">Projetos</h1>
           <p className="text-xs text-gray-400 mt-0.5">{openCount} em aberto · {projects.length} no total</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <TemplateManager projects={projects} clients={clients} onCreated={fetchProjects} />
           <label className="flex items-center gap-1.5 text-xs text-gray-500 cursor-pointer select-none">
             <input
               type="checkbox"

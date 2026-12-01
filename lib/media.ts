@@ -18,10 +18,10 @@ const KIND_BY_KEY = new Map<string, MediaKind>([
   ["client", "client"],
 ]);
 
-export async function loadMediaIndex() {
+export async function loadMediaIndex(ids?: { users: string[]; clients: string[] }) {
   const [users, clients] = await Promise.all([
-    prisma.user.findMany({ where: { image: { not: null } }, select: { id: true, updatedAt: true } }),
-    prisma.client.findMany({ where: { logoUrl: { not: null } }, select: { id: true, updatedAt: true } }),
+    ids && !ids.users.length ? [] : prisma.user.findMany({ where: { image: { not: null }, ...(ids ? { id: { in: ids.users } } : {}) }, select: { id: true, updatedAt: true } }),
+    ids && !ids.clients.length ? [] : prisma.client.findMany({ where: { logoUrl: { not: null }, ...(ids ? { id: { in: ids.clients } } : {}) }, select: { id: true, updatedAt: true } }),
   ]);
   const avatars = new Map(users.map((u) => [u.id, `/api/users/${u.id}/avatar?v=${u.updatedAt.getTime()}`]));
   const logos = new Map(clients.map((c) => [c.id, `/api/clients/${c.id}/logo?v=${c.updatedAt.getTime()}`]));
@@ -40,7 +40,19 @@ export function applyMedia<T>(data: T, media: MediaIndex, root?: MediaKind): T {
 }
 
 export async function withMedia<T>(data: T, root?: MediaKind): Promise<T> {
-  return applyMedia(data, await loadMediaIndex(), root);
+  const users = new Set<string>(), clients = new Set<string>();
+  function collect(node: unknown, kind?: MediaKind) {
+    if (Array.isArray(node)) { node.forEach(item => collect(item, kind)); return; }
+    if (!node || typeof node !== "object" || node instanceof Date) return;
+    const object = node as Record<string, unknown>;
+    if (typeof object.id === "string") {
+      if (kind === "user") users.add(object.id);
+      if (kind === "client") clients.add(object.id);
+    }
+    for (const [key, value] of Object.entries(object)) collect(value, KIND_BY_KEY.get(key));
+  }
+  collect(data, root);
+  return applyMedia(data, await loadMediaIndex({ users: [...users], clients: [...clients] }), root);
 }
 
 function walk(node: unknown, media: MediaIndex, kind?: MediaKind): unknown {

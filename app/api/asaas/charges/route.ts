@@ -8,9 +8,7 @@ import { canEdit, canView } from "@/lib/permissions";
 import { withMedia } from "@/lib/media";
 import {
   AsaasApiError,
-  createAsaasCustomer,
   createAsaasPayment,
-  findAsaasCustomerByExternalReference,
   findAsaasPaymentByExternalReference,
   getAsaasConfig,
   paymentUpdateData,
@@ -124,22 +122,8 @@ export async function POST(req: NextRequest) {
     });
     receivableId = receivable.id;
 
-    let customerId = client.asaasCustomerId;
-    if (!customerId) {
-      const existing = await findAsaasCustomerByExternalReference(client.id);
-      const customer = existing || await createAsaasCustomer({
-        name: client.name,
-        cpfCnpj: document,
-        email: client.email,
-        phone: client.phone,
-        externalReference: client.id,
-      });
-      customerId = customer.id;
-      await prisma.client.update({
-        where: { id: client.id },
-        data: { asaasCustomerId: customerId },
-      });
-    }
+    const { syncAsaasCustomer } = await import("@/lib/workflows/asaas-customer");
+    const customerId = await syncAsaasCustomer(client.id);
 
     const existingPayment = await findAsaasPaymentByExternalReference(receivable.id);
     const payment = existingPayment || await createAsaasPayment({

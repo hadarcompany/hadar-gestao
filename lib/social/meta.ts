@@ -126,15 +126,51 @@ export async function exchangeCode(
       fb_exchange_token: short.access_token,
     });
   }
-  if (typeof long.access_token !== "string" || !long.expires_in)
+  if (typeof long.access_token !== "string" || !long.access_token.trim())
     throw new SocialError(
       "A Meta não retornou uma autorização de longa duração.",
       422,
     );
-  return {
-    token: long.access_token as string,
-    expiresAt: new Date(Date.now() + Number(long.expires_in) * 1000),
-  };
+  const seconds = Number(long.expires_in);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    const expiresAt = new Date(Date.now() + seconds * 1000);
+    if (Number.isFinite(expiresAt.getTime()))
+      return { token: long.access_token as string, expiresAt };
+  }
+  // Facebook Login for Business can omit expires_in. Confirm the token with
+  // Meta instead of inventing a lifetime or accepting an unverified token.
+  if (p !== "FACEBOOK")
+    throw new SocialError(
+      "A Meta não retornou uma autorização de longa duração.",
+      422,
+    );
+  const { data } = await meta<{
+    data?: {
+      app_id?: string;
+      is_valid?: boolean;
+      expires_at?: number;
+      data_access_expires_at?: number;
+      error?: unknown;
+    };
+  }>("FACEBOOK", "debug_token", `${config.id}|${config.secret}`, {
+    input_token: long.access_token,
+  });
+  if (
+    !data || data.error || data.is_valid !== true ||
+    String(data.app_id) !== config.id ||
+    typeof data.expires_at !== "number" ||
+    !Number.isFinite(data.expires_at) || data.expires_at < 0 ||
+    (data.data_access_expires_at !== undefined &&
+      (typeof data.data_access_expires_at !== "number" ||
+        !Number.isFinite(data.data_access_expires_at) ||
+        data.data_access_expires_at < 0))
+  ) throw new SocialError("A Meta não confirmou a validade da autorização.", 422);
+  const limits = [data.expires_at, data.data_access_expires_at]
+    .filter((value): value is number => typeof value === "number" && value > 0);
+  const expiresAt = limits.length ? new Date(Math.min(...limits) * 1000) : null;
+  if (expiresAt && (!Number.isFinite(expiresAt.getTime()) || expiresAt <= new Date()))
+    throw new SocialError("A autorização venceu. Reconecte a conta.", 422);
+  return { token: long.access_token as string, expiresAt };
 }
 export interface PageCandidate {
   id: string;

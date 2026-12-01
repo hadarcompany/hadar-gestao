@@ -1,0 +1,16 @@
+[Unit]
+Description=Task recurrence and reminders for %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/hadar-gestao/operations/workflows/worker.py %i
+TimeoutStartSec=125
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/lock

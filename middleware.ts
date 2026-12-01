@@ -9,6 +9,23 @@ export async function middleware(request: NextRequest) {
   if (isPublicLegalPage(request.nextUrl.pathname, request.method)) return NextResponse.next();
   const expired = trialDenial(request);
   if (expired) return expired;
+  // Each API handler verifies its own current account/record permissions (or
+  // webhook/capability/bearer signature). Avoid a second Auth round trip here.
+  // Never forward an identity header supplied by the client.
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    const response = NextResponse.next({ request });
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+  // Capability links validate their own tokens. Keep trial validation above.
+  if (process.env.MATERIALS_ENABLED === "true" &&
+    (/^\/enviar-material\/[A-Za-z0-9_.-]+$/.test(request.nextUrl.pathname) || /^\/api\/public\/materials\/[A-Za-z0-9_.-]+$/.test(request.nextUrl.pathname))) {
+    const response=NextResponse.next();
+    response.headers.set("Cache-Control","no-store");
+    response.headers.set("Referrer-Policy","no-referrer");
+    response.headers.set("X-Robots-Tag","noindex, nofollow");
+    return response;
+  }
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -32,15 +49,16 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Verify the signature and expiry with the project signing keys. API handlers
+  // still fetch the current Auth account and current database permissions.
+  const { data: verified } = await supabase.auth.getClaims();
+  const user = verified?.claims;
 
   const pathname = request.nextUrl.pathname;
   const isLoginPage = pathname === "/login";
   const isApiAuth = pathname.startsWith("/api/auth");
   // Worker authenticates its own bearer secret, never a browser session.
-  const isSocialWorker = pathname === "/api/social/worker" || pathname === "/api/social/analytics/worker";
+  const isSocialWorker = pathname === "/api/social/worker" || pathname === "/api/social/analytics/worker" || pathname === "/api/workflows/worker";
   const isPublicWebhook =
     pathname === "/api/webhooks/asaas" ||
     pathname === "/api/webhooks/whatsapp" ||
@@ -55,7 +73,7 @@ export async function middleware(request: NextRequest) {
 
     if (user && isLoginPage) {
       const url = new URL(request.nextUrl.pathname + request.nextUrl.search, publicOrigin(request.url));
-      url.pathname = "/dashboard";
+      url.pathname = "/";
       return NextResponse.redirect(url);
     }
   }

@@ -1,5 +1,7 @@
 "use client";
 
+import { lookupJson } from "@/lib/lookup-client";
+
 import { ClientIdentity } from "@/components/clients/client-identity";
 import { useState, useEffect, useCallback } from "react";
 import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
@@ -16,7 +18,8 @@ interface CalendarTask {
   title: string;
   type: string | null;
   status: string;
-  publishDate: string;
+  publishDate: string | null;
+  dueDate: string | null;
   isExtra: boolean;
   client: { id: string; name: string; logoUrl?: string | null } | null;
 }
@@ -46,6 +49,7 @@ const WEEK_COUNT = 4;
 export default function CalendarioPage() {
   const [clients, setClients] = useState<{ id: string; name: string; image?: string | null }[]>([]);
   const [users, setUsers] = useState<{ id: string; name: string; image?: string | null }[]>([]);
+  const [dateField, setDateField] = useState<"dueDate" | "publishDate">("dueDate");
   const [clientFilter, setClientFilter] = useState("");
   const [anchor, setAnchor] = useState(getCurrentWeekRange().start);
   const [weeks, setWeeks] = useState<WeekData[]>([]);
@@ -57,7 +61,7 @@ export default function CalendarioPage() {
   const fetchWeeks = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ anchor, count: String(WEEK_COUNT) });
+      const params = new URLSearchParams({ anchor, count: String(WEEK_COUNT), dateField });
       if (clientFilter) params.set("clientId", clientFilter);
       const res = await fetch(`/api/calendar?${params}`);
       const data = await res.json();
@@ -65,11 +69,11 @@ export default function CalendarioPage() {
     } finally {
       setLoading(false);
     }
-  }, [anchor, clientFilter]);
+  }, [anchor, clientFilter, dateField]);
 
   useEffect(() => {
-    fetch("/api/clients").then((r) => r.json()).then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
-    fetch("/api/users").then((r) => r.json()).then(setUsers);
+    lookupJson("/api/clients?view=lookup").then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
+    lookupJson("/api/users").then(setUsers);
   }, []);
 
   useEffect(() => { fetchWeeks(); }, [fetchWeeks]);
@@ -83,7 +87,7 @@ export default function CalendarioPage() {
     await fetch(`/api/tasks/${taskId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ publishDate: value || null }),
+      body: JSON.stringify({ [dateField]: value || null }),
     });
     fetchWeeks();
   }
@@ -97,8 +101,9 @@ export default function CalendarioPage() {
   return (
     <div className="min-h-screen bg-transparent w-full pb-10">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
-        <h1 className="text-xl font-bold text-gray-900 tracking-tight">Calendário de Entregas</h1>
+        <h1 className="text-xl font-bold text-gray-900 tracking-tight">Calendário {dateField === "dueDate" ? "de Entregas" : "de Publicações"}</h1>
         <div className="flex items-center gap-2">
+          <select aria-label="Tipo de calendário" value={dateField} onChange={e=>setDateField(e.target.value as "dueDate" | "publishDate")} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"><option value="dueDate">Entrega</option><option value="publishDate">Publicação</option></select>
           <select
             value={clientFilter}
             onChange={(e) => setClientFilter(e.target.value)}
@@ -141,7 +146,7 @@ export default function CalendarioPage() {
 
               <div className="flex-1 divide-y divide-gray-50">
                 {week.tasks.length === 0 ? (
-                  <p className="text-[11px] text-gray-400 text-center py-6">Sem entregas nesta semana.</p>
+                  <p className="text-[11px] text-gray-400 text-center py-6">Sem {dateField === "dueDate" ? "entregas" : "publicações"} nesta semana.</p>
                 ) : (
                   week.tasks.map((task) => (
                     <div key={task.id} className="px-3 py-2 group">
@@ -162,8 +167,8 @@ export default function CalendarioPage() {
                         <CalendarIcon size={10} className="text-gray-300" />
                         <input
                           type="date"
-                          defaultValue={task.publishDate.slice(0, 10)}
-                          onBlur={(e) => { if (e.target.value !== task.publishDate.slice(0, 10)) updatePublishDate(task.id, e.target.value); }}
+                          defaultValue={(task[dateField] || "").slice(0, 10)}
+                          onBlur={(e) => { if (e.target.value !== (task[dateField] || "").slice(0, 10)) updatePublishDate(task.id, e.target.value); }}
                           className="text-[10px] text-gray-400 bg-transparent outline-none"
                         />
                         <button onClick={() => updatePublishDate(task.id, "")} className="text-[10px] text-gray-300 hover:text-red-500 ml-1" title="Remover do calendário (mantém a tarefa)">
@@ -216,7 +221,8 @@ export default function CalendarioPage() {
         users={users}
         clients={clients}
         initialClientId={clientFilter || undefined}
-        initialPublishDate={createFor?.weekStart}
+        initialPublishDate={dateField === "publishDate" ? createFor?.weekStart : undefined}
+        initialDueDate={dateField === "dueDate" ? createFor?.weekStart : undefined}
       />
 
       <TaskDetailModal

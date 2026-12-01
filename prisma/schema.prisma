@@ -193,6 +193,12 @@ model User {
   taskUpdates          TaskUpdate[]
   descriptionEdits     Task[]               @relation("TaskDescriptionEditor")
   assistantRuns        AssistantRun[]
+  materialLinks        ClientMaterialLink[]
+  workflowRules        WorkflowTaskRule[]
+  projectTemplates     ProjectTemplate[]
+  teamMessages         TeamMessage[]
+  teamPresence         TeamPresence?
+  clientDocuments      ClientDocument[]
 
   @@map("users")
 }
@@ -219,6 +225,10 @@ model Client {
   updatedAt          DateTime              @updatedAt
 
   tasks                 Task[]
+  materialLink          ClientMaterialLink?
+  operations            ClientOperations?
+  operationReviews      ClientOperationReview[]
+  documents             ClientDocument[]
   interactions          Interaction[]
   accesses              Access[]
   services              Service[]
@@ -298,14 +308,48 @@ model Task {
   board          TaskBoard?
   project        Project?              @relation(fields: [projectId], references: [id], onDelete: SetNull)
   updates        TaskUpdate[]
+  materialSubmission ClientMaterialSubmission?
+  workflowSeed       WorkflowTaskRule? @relation("WorkflowSeed")
+  workflowRuleId     String?
+  workflowRule       WorkflowTaskRule? @relation("WorkflowOccurrences", fields: [workflowRuleId], references: [id], onDelete: SetNull)
 
   @@index([projectId])
   @@index([descriptionUpdatedById])
+  @@index([status, dueDate])
+  @@index([clientId, status])
+  @@index([publishDate])
+  @@index([workflowRuleId])
   @@map("tasks")
 }
 
 /// Quadro livre vinculado a uma tarefa. Imagens continuam armazenadas como
 /// anexos e os elementos guardam apenas posição, tamanho, texto e attachmentId.
+model ClientMaterialLink {
+  id String @id
+  clientId String? @unique
+  client Client? @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyKey String? @unique
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id])
+  enabled Boolean @default(true)
+  createdAt DateTime @default(now())
+  submissions ClientMaterialSubmission[]
+  @@map("client_material_links")
+}
+
+model ClientMaterialSubmission {
+  id String @id
+  linkId String
+  link ClientMaterialLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  assets Json
+  taskId String? @unique
+  task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  submitted Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([linkId, createdAt])
+  @@map("client_material_submissions")
+}
+
 model TaskBoard {
   taskId    String   @id
   task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
@@ -494,6 +538,7 @@ model Notification {
   createdAt DateTime         @default(now())
 
   @@index([userId, read])
+  @@index([userId, createdAt])
   @@map("notifications")
 }
 
@@ -796,6 +841,7 @@ model TaskAssignee {
   assignedAt DateTime @default(now())
 
   @@id([taskId, userId])
+  @@index([userId, taskId])
   @@map("task_assignees")
 }
 
@@ -1163,4 +1209,100 @@ model ContentCalendarItem {
   updatedAt  DateTime        @updatedAt
 
   @@map("content_calendar_items")
+}
+
+/// Settings belong to the instance database, not to a global shared tenant.
+model WorkflowSetting {
+  key String @id
+  value Json
+  updatedAt DateTime @updatedAt
+  @@map("workflow_settings")
+}
+model ClientOperations {
+  clientId String @id
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  fields Json @default("{}")
+  checkedCycle String?
+  checkedAt DateTime?
+  checkedBy String?
+  relationshipTaskId String?
+  version Int @default(0)
+  updatedAt DateTime @updatedAt
+  @@map("client_operations")
+}
+model ClientOperationReview {
+  id String @id @default(cuid())
+  clientId String
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  cycle String
+  checkedAt DateTime
+  checkedBy String
+  snapshot Json
+  @@unique([clientId, cycle])
+  @@index([clientId, checkedAt])
+  @@map("client_operation_reviews")
+}
+model WorkflowTaskRule {
+  id String @id @default(cuid())
+  seedTaskId String @unique
+  seedTask Task @relation("WorkflowSeed", fields: [seedTaskId], references: [id], onDelete: Cascade)
+  occurrences Task[] @relation("WorkflowOccurrences")
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id])
+  config Json
+  latestTaskId String
+  nextAt DateTime?
+  enabled Boolean @default(true)
+  updatedAt DateTime @updatedAt
+  @@index([enabled, nextAt])
+  @@map("workflow_task_rules")
+}
+model WorkflowRun {
+  key String @id
+  resultId String?
+  createdAt DateTime @default(now())
+  @@map("workflow_runs")
+}
+model ProjectTemplate {
+  id String @id @default(cuid())
+  name String
+  description String?
+  tasks Json
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@map("project_templates")
+}
+model ClientDocument {
+  id String @id @default(cuid())
+  clientId String
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name String
+  url String?
+  mime String?
+  bytes Int?
+  data String?
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id])
+  createdAt DateTime @default(now())
+  @@index([clientId, createdAt])
+  @@map("client_documents")
+}
+model TeamMessage {
+  id String @id @default(cuid())
+  requestId String @unique
+  authorId String
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content String
+  createdAt DateTime @default(now())
+  @@index([createdAt, id])
+  @@map("team_messages")
+}
+model TeamPresence {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastSeenAt DateTime @default(now())
+  lastReadAt DateTime @default(now())
+  @@map("team_presence")
 }
