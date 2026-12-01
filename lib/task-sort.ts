@@ -4,7 +4,7 @@ export type SortKey = "status" | "priority" | "title" | "client" | "assignee" | 
 export interface SortState { key: SortKey; dir: "asc" | "desc" }
 
 const PRIORITY_RANK: Record<string, number> = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
-const STATUS_RANK: Record<string, number> = { IN_PROGRESS: 0, IN_REVIEW: 1, PENDING: 2, COMPLETED: 3, CANCELLED: 4 };
+const STATUS_RANK: Record<string, number> = { IN_PROGRESS: 0, IN_REVIEW: 1, PENDING: 2, APPROVED: 3, COMPLETED: 4, CANCELLED: 5 };
 
 /** Vazios vão para o fim na ordem crescente. */
 const LAST = "￿";

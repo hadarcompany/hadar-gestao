@@ -4,6 +4,7 @@ import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { resetChecklistForClone, TASK_INCLUDE } from "@/lib/task-transfer";
+import { labelAssignment, notifyLabelAssignment } from "@/lib/workflows/label-assignment";
 
 /** Clona uma tarefa como registro independente: novo id, começa PENDING,
  * sem histórico de transferência, notificações ou dados de conclusão. */
@@ -22,7 +23,10 @@ export async function POST(req: NextRequest, { params: routeParams }: { params: 
 
   const body = await req.json().catch(() => ({}));
 
-  const clone = await prisma.task.create({
+  const clone = await prisma.$transaction(async tx => {
+    const automatic = await labelAssignment(tx, [], original.labelIds);
+    const assigned = automatic ?? original.assignees.map(item => item.userId);
+    const clone = await tx.task.create({
     data: {
       title: body.title ?? `${original.title} (cópia)`,
       type: original.type,
@@ -49,6 +53,10 @@ export async function POST(req: NextRequest, { params: routeParams }: { params: 
     },
     include: TASK_INCLUDE,
   });
+
+    if (automatic) await notifyLabelAssignment(tx, clone, automatic, []);
+    return clone;
+  }, { timeout: 15000 });
 
   return NextResponse.json(await withMedia(clone), { status: 201 });
 }

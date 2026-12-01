@@ -13,8 +13,11 @@ import {
   Loader2, Check, X as XIcon, Paperclip, CheckCircle2, Circle, MessageSquare,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { DEFAULT_TASK_COLUMNS, type TaskColumnKey } from "@/lib/task-columns";
+import { DEFAULT_TASK_COLUMNS, taskTableWidths, type TaskColumnKey } from "@/lib/task-columns";
 import { taskContextLabel } from "@/lib/task-category";
+import { Modal } from "@/components/ui/modal";
+import { TaskWorkflowPanel } from "@/components/tasks/task-workflow-panel";
+import { Repeat2 } from "lucide-react";
 
 interface TaskRowProps {
   task: TaskData;
@@ -43,17 +46,21 @@ export function TaskRow({
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState(task.title);
   const [editingDate, setEditingDate] = useState(false);
+  const [editingPublishDate, setEditingPublishDate] = useState(false);
   const [showDescription, setShowDescription] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
-  const [saving, setSaving] = useState<"title" | "date" | "clone" | "status" | null>(null);
+  const [showRecurrence, setShowRecurrence] = useState(false);
+  const [saving, setSaving] = useState<"title" | "date" | "publishDate" | "clone" | "status" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const publishDateInputRef = useRef<HTMLInputElement>(null);
   const assigneeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { setTitleValue(task.title); }, [task.title]);
   useEffect(() => { if (editingTitle) { titleInputRef.current?.focus(); titleInputRef.current?.select(); } }, [editingTitle]);
   useEffect(() => { if (editingDate) { dateInputRef.current?.focus(); try { dateInputRef.current?.showPicker?.(); } catch { /* not supported */ } } }, [editingDate]);
+  useEffect(() => { if (editingPublishDate) { publishDateInputRef.current?.focus(); try { publishDateInputRef.current?.showPicker?.(); } catch { /* not supported */ } } }, [editingPublishDate]);
 
   useEffect(() => {
     if (!error) return;
@@ -109,6 +116,13 @@ export function TaskRow({
     }
   }
 
+  async function savePublishDate(value: string) {
+    setSaving("publishDate");
+    try { onUpdated(await patchTask(task.id, { publishDate: value || null })); setEditingPublishDate(false); }
+    catch { setError("Não foi possível salvar a data de publicação."); }
+    finally { setSaving(null); }
+  }
+
   // Status, prioridade e etiquetas mudam na hora na tela; se a gravação falhar, voltam ao valor anterior.
   async function quickUpdate(changes: Partial<TaskData>, message: string) {
     const previous = task;
@@ -137,9 +151,10 @@ export function TaskRow({
   }
 
   return (
-    <div
+    <><div
       onClick={() => onOpenDetail(task)}
-      className="group relative flex items-center gap-3 px-3 py-2 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors text-sm cursor-pointer"
+      style={taskTableWidths(visibleColumns, showClient)}
+      className="group relative flex min-w-[var(--task-min)] sm:min-w-[var(--task-min-sm)] lg:min-w-[var(--task-min-lg)] items-center gap-3 px-3 py-2 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors text-sm cursor-pointer"
     >
       {/* concluir / reabrir */}
       <button
@@ -158,7 +173,7 @@ export function TaskRow({
           : isDone ? <CheckCircle2 size={17} /> : <Circle size={17} />}
       </button>
 
-      {isVisible("status") && <div className="w-[120px] shrink-0"><StatusBadge status={task.status} onChange={(status) => quickUpdate({ status }, "Não foi possível alterar o status.")} /></div>}
+      {isVisible("status") && <div className="w-[176px] shrink-0"><StatusBadge status={task.status} onChange={(status) => quickUpdate({ status }, "Não foi possível alterar o status.")} /></div>}
 
       {isVisible("priority") && <div className="w-[88px] shrink-0"><PriorityBadge
         priority={task.priority}
@@ -166,7 +181,7 @@ export function TaskRow({
       /></div>}
 
       {/* título: clique renomeia; o resto da linha abre a tarefa */}
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-[180px]">
         <p className="mb-0.5 truncate text-[11px] leading-4 text-gray-500" title={taskContextLabel(task)}>{taskContextLabel(task)}</p>
         <div className="flex items-center gap-1.5">
         {editingTitle ? (
@@ -239,7 +254,7 @@ export function TaskRow({
       </div>
 
       {/* etiquetas */}
-      {isVisible("labels") && <div className="hidden lg:flex shrink-0 max-w-[240px]">
+      {isVisible("labels") && <div className="hidden lg:flex w-[240px] shrink-0">
         <TaskLabels
           compact
           labelIds={task.labelIds ?? []}
@@ -256,7 +271,7 @@ export function TaskRow({
       )}
 
       {/* responsável / transferir: o painel flutua fora da lista para não ser cortado */}
-      {isVisible("assignee") && <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+      {isVisible("assignee") && <div className="w-[104px] shrink-0" onClick={(e) => e.stopPropagation()}>
         <button
           ref={assigneeRef}
           type="button"
@@ -307,22 +322,18 @@ export function TaskRow({
       </div>}
 
       {/* publication date */}
-      {isVisible("publishDate") && (
-        <div className="shrink-0 w-24 text-right" title={task.publishDate ? "Data de publicação" : undefined}>
-          {task.publishDate && (
-            <span className="inline-flex items-center gap-1 text-xs text-violet-600 font-medium">
-              <CalendarIcon size={11} />
-              {formatDayMonthBR(task.publishDate)}
-            </span>
-          )}
-        </div>
-      )}
+      {isVisible("publishDate") && <div className="shrink-0 w-24 text-right" onClick={e => e.stopPropagation()}>
+        {editingPublishDate ? <input ref={publishDateInputRef} type="date" aria-label="Data de publicação" defaultValue={task.publishDate?.slice(0,10) || ""} disabled={saving === "publishDate"} className="w-full rounded border border-accent/50 bg-white px-1 py-0.5 text-xs text-gray-900 focus:outline-none" onChange={e => void savePublishDate(e.target.value)} onBlur={() => setEditingPublishDate(false)} onKeyDown={e => { if (e.key === "Escape") setEditingPublishDate(false); }} /> : <button type="button" disabled={saving === "publishDate"} onClick={() => setEditingPublishDate(true)} title="Clique para alterar a data de publicação" aria-label={task.publishDate ? `Alterar publicação: ${formatDayMonthBR(task.publishDate)}` : "Definir data de publicação"} className="inline-flex items-center gap-1 text-xs font-medium text-violet-600 hover:text-violet-800 disabled:opacity-50">
+          {saving === "publishDate" ? <Loader2 size={11} className="animate-spin" /> : <CalendarIcon size={11} />}{task.publishDate ? formatDayMonthBR(task.publishDate) : "Sem data"}
+        </button>}
+      </div>}
 
       {/* actions */}
       <div
-        className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+        className="flex w-[220px] items-center justify-end gap-1 shrink-0"
         onClick={(e) => e.stopPropagation()}
       >
+        <button type="button" onClick={() => setShowRecurrence(true)} title="Configurar repetição e lembretes" aria-label="Repetição" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-gray-500 hover:bg-gray-100 hover:text-accent-dark"><Repeat2 size={13} />Repetição</button>
         <button
           type="button"
           onClick={handleClone}
@@ -349,7 +360,7 @@ export function TaskRow({
           Detalhes
         </button>
       </div>
-    </div>
+    </div>{showRecurrence && <Modal open={showRecurrence} onClose={() => setShowRecurrence(false)} title={`Repetição: ${task.title}`} size="lg">{showRecurrence && <TaskWorkflowPanel taskId={task.id} initialOpen />}</Modal>}</>
   );
 }
 

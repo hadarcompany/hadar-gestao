@@ -16,6 +16,7 @@ export function canAccessApi(auth: AuthUser, route: string, method: string, sear
   if (route.startsWith("/api/accesses")) return false;
   // This is the internal staff room; client capability links have no session.
   if (route === "/api/team-chat") return true;
+  if (route === "/api/task-automations") return isAdmin(auth);
   const module = (key: ModuleKey) => read ? canView(auth, key) : canEdit(auth, key);
   const any = (keys: ModuleKey[]) => keys.some(module);
   if (route.startsWith("/api/tasks")) return any(read ? TASK_READ : TASK_EDIT);

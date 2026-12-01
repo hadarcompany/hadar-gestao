@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { ChevronUp, ChevronDown, ChevronsUpDown, Settings2 } from "lucide-react";
 import { Floating } from "@/components/ui/floating";
 import type { SortKey, SortState } from "@/lib/task-sort";
-import { DEFAULT_TASK_COLUMNS, TASK_COLUMN_OPTIONS, type TaskColumnKey } from "@/lib/task-columns";
+import { DEFAULT_TASK_COLUMNS, TASK_COLUMN_OPTIONS, taskTableWidths, type TaskColumnKey } from "@/lib/task-columns";
 import { cn } from "@/lib/utils";
 
 /** Cabeçalho da lista de tarefas: clicar na coluna ordena, clicar de novo inverte. */
@@ -52,17 +52,17 @@ export function TaskListHeader({
   }
 
   return (
-    <div className="flex items-center gap-3 px-3 py-2 bg-gray-50 border-b border-gray-200 text-[11px] font-semibold uppercase tracking-wide text-gray-400 select-none">
+    <div style={taskTableWidths(visibleColumns, showClient, showLabels)} className="flex min-w-[var(--task-min)] sm:min-w-[var(--task-min-sm)] lg:min-w-[var(--task-min-lg)] items-center gap-3 px-3 py-2 bg-gray-50 border-b border-gray-200 text-[11px] font-semibold uppercase tracking-wide text-gray-400 select-none">
       <span className="w-[17px] shrink-0" />
-      {isVisible("status") && <Col k="status" label="Status" className="w-[120px] shrink-0" />}
+      {isVisible("status") && <Col k="status" label="Status" className="w-[176px] shrink-0" />}
       {isVisible("priority") && <Col k="priority" label="Prioridade" className="w-[88px] shrink-0" />}
-      <Col k="title" label="Tarefa" className="flex-1 min-w-0" />
+      <Col k="title" label="Tarefa" className="flex-1 min-w-[180px]" />
       {showLabels && isVisible("labels") && <span className="hidden lg:block w-[240px] shrink-0">Etiquetas</span>}
       {showClient && isVisible("client") && <Col k="client" label="Cliente" className="hidden sm:flex w-28 shrink-0" />}
       {isVisible("assignee") && <Col k="assignee" label="Responsável" className="w-[104px] shrink-0" />}
       {isVisible("dueDate") && <Col k="dueDate" label="Prazo" className="w-24 shrink-0 justify-end" />}
       {isVisible("publishDate") && <Col k="publishDate" label="Publicação" className="w-24 shrink-0 justify-end" />}
-      <div className="relative w-[118px] shrink-0 flex justify-end">
+      <div className="relative w-[220px] shrink-0 flex justify-end">
         {onVisibleColumnsChange && (
           <>
             <button

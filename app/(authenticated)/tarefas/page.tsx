@@ -186,7 +186,7 @@ export default function TarefasPage() {
   }
 
   return (
-    <div className="min-h-screen bg-transparent w-full pb-10">
+    <div className="min-h-screen bg-transparent w-full min-w-0 pb-10">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-5 gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900 tracking-tight">Tarefas</h1>
@@ -194,7 +194,7 @@ export default function TarefasPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex bg-white border border-gray-200 rounded-lg p-0.5">
+          <div className="flex flex-wrap max-w-full bg-white border border-gray-200 rounded-lg p-0.5">
             {GROUP_OPTIONS.map((opt) => (
               <button
                 key={opt.key}
@@ -274,6 +274,7 @@ export default function TarefasPage() {
         </div>
       ) : groupBy === "all" ? (
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto" role="region" aria-label="Lista de tarefas" tabIndex={0}>
           <TaskListHeader sort={sort} onSort={handleSort} visibleColumns={visibleColumns} onVisibleColumnsChange={setVisibleColumns} />
           {flatTasks.map((task) => (
             <TaskRow
@@ -286,6 +287,7 @@ export default function TarefasPage() {
               onOpenDetail={setSelectedTask}
             />
           ))}
+          </div>
           <div className="flex justify-center py-3 border-t border-gray-100">
             <Link href="/tarefas-concluidas" className="text-xs font-medium text-gray-400 hover:text-accent transition-colors flex items-center gap-1">
               Ver histórico (concluídas/canceladas) <ChevronRight size={12} />
@@ -343,7 +345,7 @@ export default function TarefasPage() {
                   {isCollapsed ? <ChevronRight size={15} className="text-gray-400 shrink-0" /> : <ChevronDown size={15} className="text-gray-400 shrink-0" />}
                 </div>
                 {!isCollapsed && (
-                  <div>
+                  <div className="overflow-x-auto" role="region" aria-label={`Tarefas de ${group.name}`} tabIndex={0}>
                     <TaskListHeader
                       sort={sort}
                       onSort={handleSort}

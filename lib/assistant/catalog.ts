@@ -30,7 +30,7 @@ function crud(resource: string, label: string, module: ModuleKey, path: string, 
 
 const taskFields = {
   title: name, description: text(8000), type: choice("onboarding", "calendario_editorial", "captacao", "reels", "post_avulso", "carrossel", "criativo_trafego", "landing_page", "google_meu_negocio", "relatorio_mensal", "reuniao_cliente", "briefing", "tarefa_generica"),
-  status: choice("PENDING", "IN_PROGRESS", "IN_REVIEW", "COMPLETED", "CANCELLED"), priority: choice("LOW", "MEDIUM", "HIGH", "URGENT"),
+  status: choice("PENDING", "IN_PROGRESS", "IN_REVIEW", "APPROVED", "COMPLETED", "CANCELLED"), priority: choice("LOW", "MEDIUM", "HIGH", "URGENT"),
   dueDate: date, startDate: date, publishDate: date, clientId: id, assigneeIds: ids, area: id, projectId: id, estimatedTime: number, actualTime: number, isExtra: bool, tags: ids, labelIds: ids,
 };
 const expenseFields = { name, amount: number, paidWithCash: bool, paymentMethod: choice("PIX", "BOLETO", "CREDIT_CARD", "CASH", "BANK_TRANSFER", "OTHER"), creditCardId: id };

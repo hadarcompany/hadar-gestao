@@ -77,9 +77,9 @@ function Palette({ value, onPick }: { value: string; onPick: (color: string) => 
   );
 }
 
-export function LabelPicker({ selected, onChange }: { selected: string[]; onChange: (ids: string[]) => void }) {
+export function LabelPicker({ selected, onChange, manageOnly = false }: { selected: string[]; onChange: (ids: string[]) => void; manageOnly?: boolean }) {
   const { labels, createLabel, updateLabel, deleteLabel } = useLabels();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(manageOnly);
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState(LABEL_PALETTE[15]);
   const [paletteFor, setPaletteFor] = useState<string | null>(null);
@@ -99,9 +99,9 @@ export function LabelPicker({ selected, onChange }: { selected: string[]; onChan
     return (
       <div className="p-3">
         <div className="flex items-center justify-between mb-3">
-          <button type="button" onClick={() => { setEditing(false); setPaletteFor(null); }} className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800">
+          {!manageOnly && <button type="button" onClick={() => { setEditing(false); setPaletteFor(null); }} className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800">
             <ArrowLeft size={13} /> Voltar
-          </button>
+          </button>}
           <span className="text-xs font-semibold text-gray-700">Editar etiquetas</span>
         </div>
 

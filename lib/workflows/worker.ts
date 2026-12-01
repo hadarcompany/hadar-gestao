@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { atLocal, localDay, nextOccurrence, type Recurrence } from "./schedule";
 import { Prisma } from "@prisma/client";
+import { labelAssignment, notifyLabelAssignment } from "./label-assignment";
 
 type Config = { recurrence: Recurrence | null; leadMinutes: number | null; dueTime: string };
 // Ask PostgreSQL only for eligible work. Completed reminders are excluded in SQL,
@@ -55,12 +56,15 @@ export async function runWorkflowWorker(now = new Date()) {
       if (await tx.workflowRun.findUnique({ where: { key } })) return 0;
       const checklist = Array.isArray(task.checklist) ? task.checklist.map(item => typeof item === "object" && item ? { ...item as object, checked: false } : item) : Prisma.JsonNull;
       const extra = task.extraFields && typeof task.extraFields === "object" && !Array.isArray(task.extraFields) ? { ...task.extraFields, recurrenceSource: rule.id } : { recurrenceSource: rule.id };
+      const automatic = await labelAssignment(tx, [], task.labelIds);
+      const assigned = automatic ?? task.assignees.map(a => a.userId);
       const created = await tx.task.create({ data: {
         title: task.title, description: task.description, type: task.type, priority: task.priority, area: task.area, projectId: task.projectId, clientId: task.clientId,
         createdById: rule.createdById, dueDate: new Date(localDay(nextAt) + "T00:00:00Z"), estimatedTime: task.estimatedTime, labelIds: task.labelIds,
         tags: task.tags, checklist: checklist as Prisma.InputJsonValue, extraFields: extra as Prisma.InputJsonValue, workflowRuleId: rule.id,
-        assignees: { create: task.assignees.map(a => ({ userId: a.userId })) },
+        assignees: { create: assigned.map(userId => ({ userId })) },
       } });
+      if (automatic) await notifyLabelAssignment(tx, created, automatic, []);
       await tx.workflowRun.create({ data: { key, resultId: created.id } });
       await tx.workflowTaskRule.update({ where: { id: rule.id }, data: { latestTaskId: created.id, nextAt: config.recurrence.mode === "afterCompletion" ? null : nextOccurrence(config.recurrence, nextAt) } });
       return 1;

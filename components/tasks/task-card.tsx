@@ -22,7 +22,7 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
   const checkTotal = checklist.length;
 
   const statusVariant = ({
-    PENDING: "default", IN_PROGRESS: "info", IN_REVIEW: "purple", COMPLETED: "success", CANCELLED: "danger",
+    PENDING: "default", IN_PROGRESS: "info", IN_REVIEW: "purple", APPROVED: "info", COMPLETED: "success", CANCELLED: "danger",
   } as const)[task.status] || "default";
 
   const priorityVariant = ({
