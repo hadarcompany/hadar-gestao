@@ -213,6 +213,14 @@ def local_media_files(config, temporary, output, key):
     Never put another full copy of every video in each daily database archive.
     Existing encrypted blobs remain until no retained backup references them.
     """
+    extras = config.get("extraLocalMediaDirectories", [])
+    if extras:
+        primary = dict(config, extraLocalMediaDirectories=[])
+        result = local_media_files(primary, temporary, output, key)
+        for directory in extras:
+            rows = local_media_files(dict(primary, localMediaDirectory=directory), temporary, output, key)
+            result.extend(dict(row, store=Path(directory).name) for row in rows)
+        return result
     directory = config.get("localMediaDirectory")
     if not directory:
         return []

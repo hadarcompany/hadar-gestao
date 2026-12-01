@@ -1,0 +1,11 @@
+[Unit]
+Description=Check task recurrence and reminders every minute for %i
+
+[Timer]
+OnBootSec=90
+OnUnitInactiveSec=60
+AccuracySec=5
+Unit=hadar-workflows@%i.service
+
+[Install]
+WantedBy=timers.target
