@@ -19,7 +19,16 @@ export async function POST(req: Request, context: Context) {
   try {
     await prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { id: true } });
     if (Number(req.headers.get("content-length") || 0) > 3 * 1024 * 1024 + 10000) throw new Error("Use um arquivo de até 3 MB. Para arquivos maiores, adicione o link do Drive.");
-    const form = await req.formData();
+    const chunks: Uint8Array[] = []; let length = 0;
+    const reader = req.body?.getReader();
+    if (!reader) throw new Error("Envie o documento.");
+    while (true) {
+      const chunk = await reader.read(); if (chunk.done) break;
+      length += chunk.value.byteLength;
+      if (length > 3 * 1024 * 1024 + 10000) { await reader.cancel(); throw new Error("Use um arquivo de até 3 MB."); }
+      chunks.push(chunk.value);
+    }
+    const form = await new Request(req.url, { method: "POST", headers: req.headers, body: Buffer.concat(chunks) }).formData();
     const file = form.get("file"), urlValue = form.get("url");
     const name = text(form.get("name") || (file instanceof File ? file.name : ""), 200, true);
     let data: string | null = null, mime: string | null = null, bytes: number | null = null, url: string | null = null;

@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { workflowAuth, workflowError } from "@/lib/workflows/http";
 import { atLocal, nextOccurrence, parseRecurrence } from "@/lib/workflows/schedule";
+import { hasGlobalTaskAccess } from "@/lib/api-policy";
 type Context = { params: Promise<{ id: string }> };
 const path = "/api/tasks/workflow";
 export async function GET(req: Request, context: Context) {
@@ -26,12 +27,13 @@ export async function PUT(req: Request, context: Context) {
       const seedTaskId = task.workflowRuleId ? (await tx.workflowTaskRule.findUniqueOrThrow({ where: { id: task.workflowRuleId } })).seedTaskId : id;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"workflow:" + seedTaskId}))`;
       const old = await tx.workflowTaskRule.findUnique({ where: { seedTaskId } });
+      if (old && old.createdById !== access.auth!.id && !hasGlobalTaskAccess(access.auth!, true)) throw new Error("Somente o criador da repetição ou um gestor de tarefas pode alterar a série.");
       const latest = old ? await tx.task.findUnique({ where: { id: old.latestTaskId } }) : task;
       const now = new Date();
       const scheduled = latest?.dueDate && recurrence ? atLocal(latest.dueDate.toISOString().slice(0, 10), recurrence.time) : null;
       const anchor = scheduled && scheduled > now ? scheduled : now;
       const nextAt = recurrence ? nextOccurrence(recurrence, anchor, latest?.status === "COMPLETED" ? latest.completedAt : null) : null;
-      return tx.workflowTaskRule.upsert({ where: { seedTaskId }, create: { seedTaskId, createdById: access.auth!.id, latestTaskId: id, config, nextAt, enabled: body.enabled !== false }, update: { config, nextAt, enabled: body.enabled !== false } });
+      return tx.workflowTaskRule.upsert({ where: { seedTaskId }, create: { seedTaskId, createdById: access.auth!.id, latestTaskId: id, config, nextAt, enabled: body.enabled !== false }, update: { config, nextAt, latestTaskId: latest?.id || id, enabled: body.enabled !== false } });
     });
     return Response.json(result);
   } catch (error) { return workflowError(error); }

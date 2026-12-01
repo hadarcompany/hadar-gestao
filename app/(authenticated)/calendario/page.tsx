@@ -146,7 +146,7 @@ export default function CalendarioPage() {
 
               <div className="flex-1 divide-y divide-gray-50">
                 {week.tasks.length === 0 ? (
-                  <p className="text-[11px] text-gray-400 text-center py-6">Sem entregas nesta semana.</p>
+                  <p className="text-[11px] text-gray-400 text-center py-6">Sem {dateField === "dueDate" ? "entregas" : "publicações"} nesta semana.</p>
                 ) : (
                   week.tasks.map((task) => (
                     <div key={task.id} className="px-3 py-2 group">
@@ -221,7 +221,8 @@ export default function CalendarioPage() {
         users={users}
         clients={clients}
         initialClientId={clientFilter || undefined}
-        initialPublishDate={createFor?.weekStart}
+        initialPublishDate={dateField === "publishDate" ? createFor?.weekStart : undefined}
+        initialDueDate={dateField === "dueDate" ? createFor?.weekStart : undefined}
       />
 
       <TaskDetailModal

@@ -17,7 +17,7 @@ export default function AuthenticatedLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, profileError, retryProfile } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [dataVersion, setDataVersion] = useState(0);
@@ -33,10 +33,10 @@ export default function AuthenticatedLayout({
   }, []);
 
   useEffect(() => {
-    if (!isLoading && !user) {
+    if (!isLoading && !user && !profileError) {
       router.push("/login");
     }
-  }, [isLoading, user, router]);
+  }, [isLoading, user, router, profileError]);
 
   useEffect(() => {
     if (!isLoading && user && !pageAllowed) {
@@ -52,6 +52,7 @@ export default function AuthenticatedLayout({
     );
   }
 
+  if (!user && profileError) return <main className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Não foi possível carregar sua conta</h1><p role="alert" className="mt-3 text-sm text-gray-600">{profileError}</p><button className="mt-5 rounded-lg bg-accent px-4 py-2 text-white" onClick={retryProfile}>Tentar novamente</button></main>;
   if (!user) return null;
   if (!pageAllowed) return null;
 
@@ -68,7 +69,7 @@ export default function AuthenticatedLayout({
           </header>
           <div key={dataVersion}>{children}</div>
         </main>
-        <AssistantPanel />
+        {!pathname.startsWith("/chat-equipe") && <AssistantPanel />}
       </div>
       </AreasProvider>
     </LabelsProvider>

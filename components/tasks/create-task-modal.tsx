@@ -34,10 +34,11 @@ interface CreateTaskModalProps {
   clients: Client[];
   initialClientId?: string;
   initialPublishDate?: string;
+  initialDueDate?: string;
   initialProjectId?: string;
 }
 
-export function CreateTaskModal({ open, onClose, onCreated, users, clients, initialClientId, initialPublishDate, initialProjectId }: CreateTaskModalProps) {
+export function CreateTaskModal({ open, onClose, onCreated, users, clients, initialClientId, initialPublishDate, initialProjectId, initialDueDate }: CreateTaskModalProps) {
   const { areas } = useAreas();
   const [loading, setLoading] = useState(false);
   const [taskType, setTaskType] = useState<string>("");
@@ -92,14 +93,14 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
     if (open) {
       setTaskType(""); setCategory(""); setTitle(""); setClientId(initialClientId || ""); setAssigneeIds([]);
       setAssigneesTouched(false); setArea(""); setProjectId(initialProjectId || "");
-      setStatus("PENDING"); setPriority("MEDIUM"); setStartDate(""); setDueDate("");
+      setStatus("PENDING"); setPriority("MEDIUM"); setStartDate(""); setDueDate(initialDueDate || "");
       setPublishDate(initialPublishDate || ""); setIsExtra(false);
       setDescription(""); setTags([]); setEstimatedTime(""); setChecklist([]);
       setExtraFields({}); setNewChecklistItem(""); setImages([]); setUploadError(null);
       imagesRef.current = []; dragDepth.current = 0; createdTaskId.current = null;
       setDraggingImages(false);
     }
-  }, [open, initialClientId, initialPublishDate, initialProjectId]);
+  }, [open, initialClientId, initialPublishDate, initialProjectId, initialDueDate]);
 
   useEffect(() => {
     if (!open) return;

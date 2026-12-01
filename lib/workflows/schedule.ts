@@ -14,7 +14,7 @@ export function localDay(date = new Date()) {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 export function atLocal(day: string, time = "09:00") {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("Data ou horário inválido.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || new Date(day+"T00:00:00Z").toISOString().slice(0,10) !== day || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("Data ou horário inválido.");
   // Intl handles the configured zone rather than using the server's timezone.
   const target = new Date(`${day}T${time}:00Z`).getTime();
   let candidate = target;
@@ -42,7 +42,7 @@ export function parseRecurrence(input: unknown): Recurrence | null {
   const time = r.time || "09:00";
   if (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("Horário inválido.");
   const endDate = r.endDate || null;
-  if (endDate && (typeof endDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate)))) throw new Error("Data final inválida.");
+  if (endDate && (typeof endDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate)) || new Date(endDate+"T00:00:00Z").toISOString().slice(0,10) !== endDate)) throw new Error("Data final inválida.");
   return { mode: r.mode, days, intervalDays, time, endDate };
 }
 export function nextOccurrence(rule: Recurrence, after: Date, completedAt?: Date | null): Date | null {

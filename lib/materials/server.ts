@@ -35,7 +35,7 @@ export async function startMaterialSubmission(token: string, id: string, input: 
       return old;
     }
     const count=await tx.clientMaterialSubmission.count({where:{linkId:link.id,createdAt:{gte:new Date(Date.now()-3600000)}}});
-    if (count>=20) throw new MaterialError("Limite de envios atingido. Tente novamente mais tarde ou fale com a equipe.",429);
+    if (count >= (link.agencyKey ? 200 : 20)) throw new MaterialError("Limite de envios atingido. Tente novamente mais tarde ou fale com a equipe.",429);
     const assets=files.map(f=>({...f,id:randomUUID(),path:prefix+"/"+randomUUID()+"."+MATERIAL_MIMES[f.mime]}));
     return tx.clientMaterialSubmission.create({data:{id,linkId:link.id,assets}});
   });
