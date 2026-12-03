@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 interface Option {
@@ -15,14 +16,16 @@ interface SelectFieldProps {
 }
 
 export function SelectField({ label, value, onChange, options, placeholder, className }: SelectFieldProps) {
+  const fieldId = useId();
   return (
     <div className="space-y-1.5">
       {label && (
-        <label className="block text-xs text-gray-500 uppercase tracking-wider font-medium">
+        <label htmlFor={fieldId} className="block text-xs text-gray-500 uppercase tracking-wider font-medium">
           {label}
         </label>
       )}
       <select
+        id={fieldId}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={cn(

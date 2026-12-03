@@ -1,5 +1,8 @@
 "use client";
 
+import { InlineField } from "@/components/ui/inline-cell";
+import { InlineExpensePayment } from "@/components/financeiro/inline-expense-payment";
+import { apiJson } from "@/components/workflows/controls";
 import { ClientIdentity } from "@/components/clients/client-identity";
 import { useState, useEffect, useCallback } from "react";
 import { Modal } from "@/components/ui/modal";
@@ -508,6 +511,14 @@ interface FixedExpense extends ExpensePaymentInfo {
 }
 
 function FixedExpensesTab() {
+  const { user } = useAuth();
+  const editable = !!user && canEdit(user, "financeiro");
+  async function quickSave(expense: FixedExpense, changes: Record<string, unknown>) {
+    const updated = await apiJson("/api/financeiro/fixed-expenses", "PATCH", { id: expense.id, ...changes });
+    setItems(previous => previous.map(item => item.id === expense.id ? { ...item, ...updated, creditCard: item.creditCardId === updated.creditCardId ? item.creditCard : null } : item));
+    const fresh = await apiJson("/api/financeiro/fixed-expenses").catch(() => null);
+    if (fresh) setItems(fresh);
+  }
   const [items, setItems] = useState<FixedExpense[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -589,16 +600,14 @@ function FixedExpensesTab() {
                 <tr><td colSpan={6} className="px-6 py-12 text-center text-sm text-gray-400">Nenhuma despesa fixa cadastrada.</td></tr>
               ) : items.map((e) => (
                 <tr key={e.id} className="border-b border-gray-200/40 hover:bg-gray-100/30 transition-colors">
-                  <td className="px-6 py-4 text-sm font-medium text-gray-800">{e.name}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-800"><InlineField label={`Nome da despesa — ${e.name}`} value={e.name} display={e.name} editable={editable} required maxLength={500} onSave={name => quickSave(e, { name })} /></td>
                   <td className="px-6 py-4 text-sm">
-                    <span className="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">{CATEGORY_LABELS[e.category] || e.category}</span>
+                    <InlineField label={`Categoria da despesa — ${e.name}`} type="select" value={e.category} display={<span className="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">{CATEGORY_LABELS[e.category] || e.category}</span>} editable={editable} options={FIXED_CATEGORIES} onSave={category => quickSave(e, { category })} />
                   </td>
-                  <td className="px-6 py-4 text-sm font-bold text-red-600">{R$(e.amount)}</td>
-                  <td className="px-6 py-4 text-sm text-gray-600">{expensePaymentLabel(e)}</td>
+                  <td className="px-6 py-4 text-sm font-bold text-red-600"><InlineField label={`Valor (R$) — ${e.name}`} type="number" value={String(e.amount)} display={R$(e.amount)} editable={editable} min={0.01} required onSave={amount => quickSave(e, { amount: Number(amount) })} /></td>
+                  <td className="px-6 py-4 text-sm text-gray-600"><InlineExpensePayment expense={e} editable={editable} onSave={payment => quickSave(e, payment)} /></td>
                   <td className="px-6 py-4">
-                    {e.paidWithCash
-                      ? <span className="text-xs font-bold text-blue-600 bg-blue-500/10 border border-blue-500/20 px-2 py-1 rounded">Caixa</span>
-                      : <span className="text-xs text-gray-400">Operacional</span>}
+                    <InlineField label={`Origem — ${e.name}`} type="select" value={String(e.paidWithCash)} display={e.paidWithCash ? "Caixa" : "Operacional"} editable={editable} options={[{value:"false",label:"Operacional"},{value:"true",label:"Caixa"}]} onSave={value => quickSave(e, { paidWithCash: value === "true" })} />
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex justify-end gap-3"><button onClick={() => openEdit(e)} className="inline-flex items-center gap-1 text-xs font-bold text-gray-400 hover:text-accent transition-colors"><Pencil size={13} /> Editar</button><button onClick={() => setDeleteId(e.id)} className="text-xs font-bold text-gray-400 hover:text-red-600 transition-colors">Excluir</button></div>
@@ -670,6 +679,14 @@ interface VariableExpense extends ExpensePaymentInfo {
 function VariableExpensesTab({ month, year, setMonth, setYear, onEditInvestment }: {
   month: number; year: number; setMonth: (m: number) => void; setYear: (y: number) => void; onEditInvestment: (id: string) => void;
 }) {
+  const { user } = useAuth();
+  const editable = !!user && canEdit(user, "financeiro");
+  async function quickSave(expense: VariableExpense, changes: Record<string, unknown>) {
+    const updated = await apiJson("/api/financeiro/variable-expenses", "PATCH", { id: expense.id, ...changes });
+    setItems(previous => previous.map(item => item.id === expense.id ? { ...item, ...updated, creditCard: item.creditCardId === updated.creditCardId ? item.creditCard : null } : item));
+    const fresh = await apiJson(`/api/financeiro/variable-expenses?month=${month}&year=${year}`).catch(() => null);
+    if (fresh) setItems(fresh);
+  }
   const [items, setItems] = useState<VariableExpense[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -749,17 +766,15 @@ function VariableExpensesTab({ month, year, setMonth, setYear, onEditInvestment 
                 <tr><td colSpan={7} className="px-6 py-12 text-center text-sm text-gray-400">Nenhuma despesa avulsa neste mês.</td></tr>
               ) : items.map((e) => (
                 <tr key={e.id} className="border-b border-gray-200/40 hover:bg-gray-100/30 transition-colors">
-                  <td className="px-6 py-4 text-sm font-medium text-gray-800">{e.name}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-800"><InlineField label={`Nome da despesa — ${e.name}`} value={e.name} display={e.name} editable={editable && !e.investmentId} required maxLength={500} onSave={name => quickSave(e, { name })} /></td>
                   <td className="px-6 py-4 text-sm">
-                    <span className="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">{CATEGORY_LABELS[e.category] || e.category}</span>
+                    <InlineField label={`Categoria da despesa — ${e.name}`} type="select" value={e.category} display={<span className="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">{CATEGORY_LABELS[e.category] || e.category}</span>} editable={editable && !e.investmentId} options={VARIABLE_CATEGORIES} onSave={category => quickSave(e, { category })} />
                   </td>
-                  <td className="px-6 py-4 text-sm font-bold text-red-600">{R$(e.amount)}</td>
-                  <td className="px-6 py-4 text-sm text-gray-500">{formatDateBR(e.date)}</td>
-                  <td className="px-6 py-4 text-sm text-gray-600">{expensePaymentLabel(e)}</td>
+                  <td className="px-6 py-4 text-sm font-bold text-red-600"><InlineField label={`Valor (R$) — ${e.name}`} type="number" value={String(e.amount)} display={R$(e.amount)} editable={editable && !e.investmentId} min={0.01} required onSave={amount => quickSave(e, { amount: Number(amount) })} /></td>
+                  <td className="px-6 py-4 text-sm text-gray-500"><InlineField label={`Data da despesa — ${e.name}`} type="date" value={e.date.slice(0,10)} display={formatDateBR(e.date)} editable={editable && !e.investmentId} required onSave={date => quickSave(e, { date })} /></td>
+                  <td className="px-6 py-4 text-sm text-gray-600"><InlineExpensePayment expense={e} editable={editable && !e.investmentId} onSave={payment => quickSave(e, payment)} /></td>
                   <td className="px-6 py-4">
-                    {e.paidWithCash
-                      ? <span className="text-xs font-bold text-blue-600 bg-blue-500/10 border border-blue-500/20 px-2 py-1 rounded">Caixa</span>
-                      : <span className="text-xs text-gray-400">Operacional</span>}
+                    <InlineField label={`Origem — ${e.name}`} type="select" value={String(e.paidWithCash)} display={e.paidWithCash ? "Caixa" : "Operacional"} editable={editable && !e.investmentId} options={[{value:"false",label:"Operacional"},{value:"true",label:"Caixa"}]} onSave={value => quickSave(e, { paidWithCash: value === "true" })} />
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex justify-end gap-3"><button onClick={() => e.investmentId ? onEditInvestment(e.investmentId) : openEdit(e)} className="inline-flex items-center gap-1 text-xs font-bold text-gray-400 hover:text-accent transition-colors"><Pencil size={13} /> {e.investmentId ? "Editar investimento" : "Editar"}</button><button hidden={!!e.investmentId} onClick={() => setDeleteId(e.id)} className="text-xs font-bold text-gray-400 hover:text-red-600 transition-colors">Excluir</button></div>

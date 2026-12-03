@@ -5,8 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { TASK_TEMPLATES, generateChecklist } from "@/lib/task-templates";
 import { TASK_INCLUDE } from "@/lib/task-transfer";
+import { TASK_CATEGORIES } from "@/lib/task-category";
 import { areaForType } from "@/lib/areas";
-import { TASK_FIELDS, pickWritableFields } from "@/lib/security-input";
+import { TASK_UPDATE_FIELDS, pickWritableFields } from "@/lib/security-input";
 import { labelAssignment, labelIdsInput, notifyLabelAssignment } from "@/lib/workflows/label-assignment";
 
 export async function GET(_req: NextRequest, { params: routeParams }: { params: Promise<{ id: string }> }) {
@@ -33,11 +34,13 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
   if (denied) return denied;
 
   let body: Record<string, any>;
-  try { body = pickWritableFields(await req.json(), TASK_FIELDS); }
+  try { body = pickWritableFields(await req.json(), TASK_UPDATE_FIELDS); }
   catch { return NextResponse.json({ error: "Campos de tarefa inválidos." }, { status: 400 }); }
   // Transferências usam /transfer; aqui ficam as edições diretas do formulário.
-  const { assigneeIds, workflow, ...data } = body;
+  const { assigneeIds, workflow, taskCategory, ...data } = body;
   if (workflow !== undefined) return NextResponse.json({ error: "Configure a repetição pela opção Repetição e lembretes." }, { status: 400 });
+
+  if (taskCategory !== undefined && taskCategory !== "" && !TASK_CATEGORIES.some(category => category.value === taskCategory)) return NextResponse.json({ error: "Categoria inválida." }, { status: 400 });
 
   if (data.startDate !== undefined) data.startDate = data.startDate ? new Date(data.startDate) : null;
   if (data.dueDate !== undefined) data.dueDate = data.dueDate ? new Date(data.dueDate) : null;
@@ -53,8 +56,13 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
   if (assigneeIds !== undefined && (!Array.isArray(assigneeIds) || assigneeIds.some((id: unknown) => typeof id !== "string" || !id))) return NextResponse.json({ error: "Responsáveis inválidos." }, { status: 400 });
   const { task, before } = await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"task-edit:" + params.id}))`;
-    const before = await tx.task.findUniqueOrThrow({ where: { id: params.id }, select: { status: true, description: true, labelIds: true, assignees: { select: { userId: true } } } });
+    const before = await tx.task.findUniqueOrThrow({ where: { id: params.id }, select: { status: true, description: true, extraFields: true, labelIds: true, assignees: { select: { userId: true } } } });
     const updateData: Record<string, unknown> = { ...data };
+    if (taskCategory !== undefined) {
+      const extra = { ...((data.extraFields ?? before.extraFields ?? {}) as Record<string, unknown>) };
+      if (taskCategory) extra.taskCategory = taskCategory; else delete extra.taskCategory;
+      updateData.extraFields = extra;
+    }
     if (data.status !== undefined && data.status !== before.status) updateData.completedAt = data.status === "COMPLETED" ? new Date() : null;
     if (data.description !== undefined && data.description !== before.description) { updateData.descriptionUpdatedById = auth.id; updateData.descriptionUpdatedAt = new Date(); }
     const automatic = data.labelIds !== undefined ? await labelAssignment(tx, before.labelIds, data.labelIds) : null;

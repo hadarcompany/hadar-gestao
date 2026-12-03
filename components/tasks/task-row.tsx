@@ -14,7 +14,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DEFAULT_TASK_COLUMNS, taskTableWidths, type TaskColumnKey } from "@/lib/task-columns";
-import { taskContextLabel } from "@/lib/task-category";
+import { useAuth } from "@/contexts/auth-context";
+import { canEdit } from "@/lib/permissions";
+import { InlineField } from "@/components/ui/inline-cell";
+import { lookupJson } from "@/lib/lookup-client";
+import { TASK_CATEGORIES, explicitTaskCategory, taskContextLabel } from "@/lib/task-category";
 import { Modal } from "@/components/ui/modal";
 import { TaskWorkflowPanel } from "@/components/tasks/task-workflow-panel";
 import { Repeat2 } from "lucide-react";
@@ -43,6 +47,8 @@ export function TaskRow({
   task, users, showClient = true, visibleColumns = DEFAULT_TASK_COLUMNS,
   onUpdated, onCloned, onOpenDetail,
 }: TaskRowProps) {
+  const { user } = useAuth();
+  const editable = !!user && (canEdit(user, "tarefas") || (canEdit(user, "meu-trabalho") && task.assignees.some(a => a.user.id === user.id)));
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState(task.title);
   const [editingDate, setEditingDate] = useState(false);
@@ -182,7 +188,7 @@ export function TaskRow({
 
       {/* título: clique renomeia; o resto da linha abre a tarefa */}
       <div className="flex-1 min-w-[180px]">
-        <p className="mb-0.5 truncate text-[11px] leading-4 text-gray-500" title={taskContextLabel(task)}>{taskContextLabel(task)}</p>
+        <div className="mb-0.5 truncate text-[11px] leading-4 text-gray-500"><InlineField label={`Categoria — ${task.title}`} type="select" value={explicitTaskCategory(task)} display={taskContextLabel(task)} editable={editable} options={[{ value: "", label: "Automática (tipo ou origem da tarefa)" }, ...TASK_CATEGORIES]} onSave={async taskCategory => onUpdated(await patchTask(task.id, { taskCategory }))} /></div>
         <div className="flex items-center gap-1.5">
         {editingTitle ? (
           <input
@@ -264,10 +270,12 @@ export function TaskRow({
 
       {/* client */}
       {showClient && isVisible("client") && (
-        <span className="hidden sm:flex items-center gap-1.5 w-28 shrink-0 truncate text-xs text-gray-400" title={task.client?.name ?? "Sem cliente"}>
-          {task.client && <Avatar name={task.client.name} image={task.client.logoUrl} size={18} className="text-[8px] object-contain" />}
-          <span className="truncate">{task.client?.name ?? "Sem cliente"}</span>
-        </span>
+        <div className="hidden sm:block w-28 shrink-0 text-xs text-gray-500" onClick={event => event.stopPropagation()}>
+          <InlineField label={`Cliente — ${task.title}`} type="select" value={task.clientId || ""} display={<span className="flex items-center gap-1.5 truncate">{task.client && <Avatar name={task.client.name} image={task.client.logoUrl} size={18} className="text-[8px] object-contain" />}<span className="truncate">{task.client?.name ?? "Sem cliente"}</span></span>} editable={editable}
+            options={[{ value: task.clientId || "", label: task.client?.name || "Sem cliente" }]}
+            loadOptions={async () => [{ value: "", label: "Sem cliente" }, ...(await lookupJson("/api/clients?view=lookup")).map((client: { id: string; name: string }) => ({ value: client.id, label: client.name }))]}
+            onSave={async clientId => onUpdated(await patchTask(task.id, { clientId: clientId || null }))} />
+        </div>
       )}
 
       {/* responsável / transferir: o painel flutua fora da lista para não ser cortado */}

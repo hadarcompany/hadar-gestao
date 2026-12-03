@@ -1,5 +1,8 @@
 "use client";
 
+import { InlineField } from "@/components/ui/inline-cell";
+import { apiJson } from "@/components/workflows/controls";
+import { canEdit } from "@/lib/permissions";
 import { lookupJson } from "@/lib/lookup-client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
@@ -35,6 +38,7 @@ const EMPTY_FORM: ProjectForm = {
 
 export default function ProjetosPage() {
   const { user } = useAuth();
+  const editable = !!user && (canEdit(user, "tarefas") || canEdit(user, "clientes"));
   const [projects, setProjects] = useState<ProjectData[]>([]);
   const [users, setUsers] = useState<{ id: string; name: string; email?: string | null; image?: string | null }[]>([]);
   const [clients, setClients] = useState<{ id: string; name: string }[]>([]);
@@ -123,6 +127,11 @@ export default function ProjetosPage() {
     }
   }
 
+  async function quickEdit(project: ProjectData, changes: Record<string, unknown>) {
+    const updated = await apiJson(`/api/projects/${project.id}`, "PATCH", changes);
+    setProjects(previous => previous.map(item => item.id === project.id ? updated : item));
+  }
+
   async function changeStatus(p: ProjectData, status: string) {
     setProjects((prev) => prev.map((x) => (x.id === p.id ? { ...x, status } : x)));
     const res = await fetch(`/api/projects/${p.id}`, {
@@ -197,21 +206,16 @@ export default function ProjetosPage() {
             const status = projectStatusInfo(p.status);
             return (
               <div key={p.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden" style={{ borderLeft: `4px solid ${color}` }}>
-                <div className="flex items-center gap-3 px-3 py-2.5">
-                  <button
-                    onClick={() => setExpanded((e) => ({ ...e, [p.id]: !open }))}
-                    aria-expanded={open}
-                    className="flex items-center gap-2 flex-1 min-w-0 text-left"
-                  >
-                    {open ? <ChevronDown size={16} style={{ color }} className="shrink-0" /> : <ChevronRight size={16} style={{ color }} className="shrink-0" />}
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold truncate" style={{ color }}>{p.name}</span>
-                      <span className="flex items-center gap-2 text-[11px] text-gray-400">
-                        {total} {total === 1 ? "tarefa" : "tarefas"}
-                        {p.client && <span className="inline-flex items-center gap-1 truncate"><ClientIdentity client={p.client} size={14} /></span>}
-                      </span>
-                    </span>
-                  </button>
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 px-3 py-2.5">
+                  <div className="flex basis-full sm:basis-0 flex-1 items-center gap-2 min-w-0">
+                    <button type="button" onClick={() => setExpanded(current => ({ ...current, [p.id]: !open }))} aria-expanded={open} aria-label={`${open ? "Recolher" : "Expandir"} projeto ${p.name}`} className="shrink-0 rounded p-1 hover:bg-gray-100">
+                      {open ? <ChevronDown size={16} style={{ color }} /> : <ChevronRight size={16} style={{ color }} />}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold" style={{ color }}><InlineField label={`Nome do projeto — ${p.name}`} value={p.name} display={p.name} editable={editable} required maxLength={200} onSave={name => quickEdit(p, { name })} /></div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500"><span>{total} {total === 1 ? "tarefa" : "tarefas"}</span><InlineField label={`Cliente do projeto — ${p.name}`} type="select" value={p.clientId || ""} display={p.client?.name || "Sem cliente"} editable={editable} options={[{value:"",label:"Sem cliente"},...clients.map(c => ({value:c.id,label:c.name}))]} onSave={clientId => quickEdit(p, { clientId: clientId || null })} /></div>
+                    </div>
+                  </div>
 
                   <div className="hidden md:flex items-center gap-2 w-40 shrink-0" title={`${pct}% concluído`}>
                     <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -220,11 +224,7 @@ export default function ProjetosPage() {
                     <span className="text-[11px] text-gray-500 w-10 text-right">{done}/{total}</span>
                   </div>
 
-                  {p.dueDate && (
-                    <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-gray-500 shrink-0">
-                      <Calendar size={11} /> {formatDayMonthBR(p.dueDate)}
-                    </span>
-                  )}
+                  <div className="block shrink-0 text-[11px] text-gray-500"><InlineField label={`Prazo do projeto — ${p.name}`} type="date" value={p.dueDate?.slice(0,10) || ""} display={<span className="inline-flex items-center gap-1"><Calendar size={11} />{p.dueDate ? formatDayMonthBR(p.dueDate) : "Sem prazo"}</span>} editable={editable} onSave={dueDate => quickEdit(p, { dueDate: dueDate || null })} /></div>
 
                   <select
                     value={p.status}
@@ -244,7 +244,7 @@ export default function ProjetosPage() {
                 </div>
 
                 {open && (
-                  <div className="border-t border-gray-100">
+                  <div className="border-t border-gray-100 overflow-x-auto">
                     {p.tasks.length === 0 ? (
                       <div className="flex items-center justify-between px-4 py-4 text-xs text-gray-400">
                         Nenhuma tarefa neste projeto ainda.

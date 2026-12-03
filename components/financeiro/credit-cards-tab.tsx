@@ -1,5 +1,7 @@
 "use client";
 
+import { InlineCell, InlineField } from "@/components/ui/inline-cell";
+import { apiJson, fieldClass } from "@/components/workflows/controls";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, CreditCard, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -35,6 +37,11 @@ export function CreditCardsTab() {
     setForm(card ? { name: card.name, bank: card.bank ?? "", brand: card.brand ?? "", color: card.color, isActive: card.isActive, closingDay: card.closingDay ? String(card.closingDay) : "", dueDay: card.dueDay ? String(card.dueDay) : "" } : EMPTY_CARD);
     setError("");
     setShowModal(true);
+  }
+
+  async function quickSave(card: CreditCardInfo, changes: Record<string, unknown>) {
+    await apiJson("/api/financeiro/credit-cards", "PATCH", { id: card.id, ...changes });
+    await refetch();
   }
 
   async function saveCard() {
@@ -85,12 +92,15 @@ export function CreditCardsTab() {
         : <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {cards?.map((card) => <div key={card.id} className="overflow-hidden rounded-2xl border border-gray-200 bg-white/80">
             <div className="min-h-40 p-6 text-white flex flex-col justify-between gap-6" style={{ backgroundColor: card.color }}>
-              <div className="flex justify-between items-center gap-3"><CreditCard size={27} /><span className="text-xs bg-black/30 rounded-full px-2.5 py-1">{card.isActive ? "Ativo" : "Inativo"}</span></div>
+              <div className="flex justify-between items-center gap-3"><CreditCard size={27} /><span className="text-xs bg-black/30 rounded-full px-2.5 py-1"><InlineField className="hover:bg-black/20 focus-visible:ring-white/80" label={`Status do cartão — ${card.name}`} type="select" value={String(card.isActive)} display={card.isActive ? "Ativo" : "Inativo"} editable={editable} options={[{value:"true",label:"Ativo"},{value:"false",label:"Inativo"}]} onSave={value => quickSave(card, { isActive: value === "true" })} /></span></div>
               <div className="min-w-0 rounded-lg bg-black/25 p-3">
-                <h3 className="font-bold text-lg break-words">{card.name}</h3>
-                <p className="text-xs text-white/90 mt-1 break-words">{[card.bank, card.brand].filter(Boolean).join(" · ") || "Cartão de crédito"}</p>
+                <h3 className="font-bold text-lg break-words"><InlineField className="hover:bg-black/20 focus-visible:ring-white/80" label={`Nome do cartão — ${card.name}`} value={card.name} display={card.name} editable={editable} required maxLength={100} onSave={name => quickSave(card, { name })} /></h3>
+                <p className="text-xs text-white/90 mt-1 break-words"><InlineField className="hover:bg-black/20 focus-visible:ring-white/80" label={`Banco — ${card.name}`} value={card.bank || ""} display={card.bank || "Banco não informado"} editable={editable} maxLength={100} onSave={bank => quickSave(card, { bank })} /><InlineField className="hover:bg-black/20 focus-visible:ring-white/80" label={`Bandeira — ${card.name}`} value={card.brand || ""} display={card.brand || "Bandeira não informada"} editable={editable} maxLength={50} onSave={brand => quickSave(card, { brand })} /></p>
               </div>
             </div>
+            <div className="p-4 text-xs text-gray-600"><InlineCell label={`Fechamento e vencimento — ${card.name}`} value={{ closingDay: String(card.closingDay || ""), dueDay: String(card.dueDay || "") }} display={<span className="flex flex-wrap gap-x-4"><span>Fecha: {card.closingDay ? "dia " + card.closingDay : "não informado"}</span><span>Vence: {card.dueDay ? "dia " + card.dueDay : "não informado"}</span></span>} editable={editable} onSave={value => quickSave(card, { closingDay: Number(value.closingDay), dueDay: Number(value.dueDay) })}>
+              {(draft, change, busy) => <fieldset disabled={busy} className="space-y-3"><label className="block text-sm text-gray-700">Dia de fechamento<input aria-label="Dia de fechamento" type="number" min={1} max={31} required className={fieldClass} value={draft.closingDay} onChange={e => change({ ...draft, closingDay: e.target.value })} /></label><label className="block text-sm text-gray-700">Dia de vencimento<input aria-label="Dia de vencimento" type="number" min={1} max={31} required className={fieldClass} value={draft.dueDay} onChange={e => change({ ...draft, dueDay: e.target.value })} /></label><p className="text-xs text-gray-500">As compras são redistribuídas pelas datas do cartão. Os pagamentos registrados permanecem na fatura informada.</p></fieldset>}
+            </InlineCell></div>
             <CardInvoicePanel key={`${card.id}:${period}:${card.closingDay}:${card.dueDay}`} card={card} month={month} year={year} editable={editable} />
             {editable && <div className="flex justify-end gap-4 p-4">
               <button onClick={() => openCard(card)} className="flex items-center gap-1 text-xs font-bold text-gray-500 hover:text-accent"><Pencil size={13} /> Editar</button>
