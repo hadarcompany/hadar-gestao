@@ -21,7 +21,7 @@ export default function AuthenticatedLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [dataVersion, setDataVersion] = useState(0);
-  const teamSettings = pathname.startsWith("/configuracoes") || pathname === "/equipe" || pathname === "/meu-trabalho" || ["/clientes", "/projetos", "/calendario", "/tarefas", "/chat-equipe"].some(path => pathname.startsWith(path));
+  const teamSettings = pathname.startsWith("/configuracoes") || pathname === "/equipe" || pathname === "/meu-trabalho" || ["/clientes", "/servicos", "/projetos", "/calendario", "/tarefas", "/chat-equipe"].some(path => pathname.startsWith(path));
   const [teamMenuOpen, setTeamMenuOpen] = useState(false);
   useEffect(() => { setTeamMenuOpen(false); }, [pathname]);
   const pageAllowed = !!user && canVisitPage(user, pathname);

@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   if (clientId) return Response.json(await prisma.clientOperationReview.findMany({ where: { clientId }, orderBy: { checkedAt: "desc" }, take: 60 }));
   const financial = canView(access.auth!, "financeiro");
   const [clients, setting] = await Promise.all([
-    prisma.client.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, name: true, operations: true, services: { select: { name: true, type: true, status: true } }, ...(financial ? { receivables: { where: { status: { in: ["PENDING", "OVERDUE"] as ("PENDING" | "OVERDUE")[] } }, select: { status: true, dueDate: true } } } : {}) }, orderBy: { name: "asc" } }),
+    prisma.client.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, name: true, operations: true, services: { select: { id: true, name: true, type: true, status: true } }, ...(financial ? { receivables: { where: { status: { in: ["PENDING", "OVERDUE"] as ("PENDING" | "OVERDUE")[] } }, select: { status: true, dueDate: true } } } : {}) }, orderBy: { name: "asc" } }),
     prisma.workflowSetting.findUnique({ where: { key: "relationship-owner" } }),
   ]);
   return Response.json({ cycle: reviewCycle(), clients: clients.map(client => { const pending = (client as unknown as {receivables?:{status:string;dueDate:Date}[]}).receivables || []; const {receivables: _, ...safe} = client as typeof client & {receivables?:unknown}; return {...safe, serviceBilling: !financial ? "Sem acesso" : pending.some(r=>r.status === "OVERDUE" || r.dueDate.toISOString().slice(0,10) < new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"})) ? "Em atraso" : pending.length ? "A vencer" : "Sem pendências"}; }), ownerId: (setting?.value as { userId?: string })?.userId || null });

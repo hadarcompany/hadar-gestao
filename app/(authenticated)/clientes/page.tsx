@@ -1,5 +1,10 @@
 "use client";
 
+import { InlineField } from "@/components/ui/inline-cell";
+import { apiJson } from "@/components/workflows/controls";
+import { useAuth } from "@/contexts/auth-context";
+import { canEdit } from "@/lib/permissions";
+import { clearLookups } from "@/lib/lookup-client";
 import { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Modal } from "@/components/ui/modal";
@@ -384,18 +389,21 @@ export default function ClientesPage() {
             subtitle="Ativos · contratos recorrentes/mensais"
             clients={clients.filter((c) => c.status === "ACTIVE" && c.classification === "MRR")}
             onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+            onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
           />
           <ClientTable
             title="Clientes Freela"
             subtitle="Ativos · trabalhos pontuais"
             clients={clients.filter((c) => c.status === "ACTIVE" && c.classification === "FREELA")}
             onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+            onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
           />
           <ClientTable
             title="Sem classificação"
             subtitle="Ativos ainda não classificados como MRR ou Freela"
             clients={clients.filter((c) => c.status === "ACTIVE" && !c.classification)}
             onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+            onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
             hideIfEmpty
           />
           <ClientTable
@@ -403,6 +411,7 @@ export default function ClientesPage() {
             subtitle="Ainda não fecharam contrato"
             clients={clients.filter((c) => c.status === "PROSPECT")}
             onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+            onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
             hideIfEmpty
           />
           {clients.some((c) => c.status === "INACTIVE") && (
@@ -416,6 +425,7 @@ export default function ClientesPage() {
                 subtitle="Contratos encerrados ou pausados"
                 clients={clients.filter((c) => c.status === "INACTIVE")}
                 onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+            onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
               />
             </details>
           )}
@@ -923,14 +933,21 @@ export default function ClientesPage() {
 }
 
 function ClientTable({
-  title, subtitle, clients, onSelect, hideIfEmpty,
+  title, subtitle, clients, onSelect, onChanged, hideIfEmpty,
 }: {
   title: string;
   subtitle: string;
   clients: ClientData[];
   onSelect: (c: ClientData) => void;
+  onChanged: (client: ClientData) => void;
   hideIfEmpty?: boolean;
 }) {
+  const { user } = useAuth();
+  const editable = !!user && canEdit(user, "clientes");
+  async function save(client: ClientData, changes: Record<string, unknown>) {
+    const updated = await apiJson(`/api/clients/${client.id}`, "PATCH", changes);
+    onChanged(updated); clearLookups();
+  }
   if (hideIfEmpty && clients.length === 0) return null;
 
   return (
@@ -947,7 +964,7 @@ function ClientTable({
       ) : (
         <div>
           {clients.map((client) => (
-            <button
+            <div
               key={client.id}
               onClick={() => onSelect(client)}
               className="w-full flex items-center gap-3 px-4 py-2.5 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors text-left"
@@ -956,15 +973,15 @@ function ClientTable({
                 {client.logoUrl ? <img src={client.logoUrl} alt={client.name} className="w-full h-full object-cover" /> : client.name.charAt(0).toUpperCase()}
               </div>
               <span className="flex-1 min-w-0">
-                <span className="block text-sm font-medium text-gray-800 truncate">{client.name}</span>
-                <span className={`block text-[11px] truncate ${client.email ? "text-gray-400" : "text-amber-600"}`}>{client.email || "E-mail não cadastrado"}</span>
+                <span className="block text-sm font-medium text-gray-800 truncate"><InlineField label={`Nome do cliente — ${client.name}`} value={client.name} display={client.name} editable={editable} required maxLength={200} onSave={name => save(client, { name })} /></span>
+                <span className={`block text-[11px] truncate ${client.email ? "text-gray-400" : "text-amber-600"}`}><InlineField label={`E-mail — ${client.name}`} type="email" value={client.email || ""} display={client.email || "E-mail não cadastrado"} editable={editable} maxLength={254} onSave={email => save(client, { email: email || null })} /></span>
               </span>
               <span className={`text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded shrink-0 ${statusColors[client.status]}`}>
-                {statusLabels[client.status]}
+                <InlineField label={`Status do cliente — ${client.name}`} type="select" value={client.status} display={statusLabels[client.status]} editable={editable} options={Object.entries(statusLabels).map(([value,label]) => ({value,label}))} onSave={status => save(client, { status })} />
               </span>
               <span className="text-xs text-gray-400 shrink-0 hidden sm:inline">{client._count.tasks} tarefas</span>
-              <ChevronRight size={14} className="text-gray-300 shrink-0" />
-            </button>
+              <button type="button" aria-label={`Ver detalhes de ${client.name}`} onClick={event => { event.stopPropagation(); onSelect(client); }} className="rounded p-1.5 hover:bg-gray-100"><ChevronRight size={14} className="text-gray-500 shrink-0" /></button>
+            </div>
           ))}
         </div>
       )}

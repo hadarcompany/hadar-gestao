@@ -1,5 +1,9 @@
 "use client";
 
+import { InlineField } from "@/components/ui/inline-cell";
+import { apiJson } from "@/components/workflows/controls";
+import { useAuth } from "@/contexts/auth-context";
+import { canEdit } from "@/lib/permissions";
 import { ClientIdentity } from "@/components/clients/client-identity";
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
@@ -120,6 +124,9 @@ function AsaasStatus({ service }: { service: ServiceData }) {
 }
 
 export default function ServicosPage() {
+  const { user } = useAuth();
+  const editable = !!user && canEdit(user, "servicos");
+  const financeEditable = editable && !!user && canEdit(user, "financeiro");
   const [services, setServices] = useState<ServiceData[]>([]);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -275,6 +282,7 @@ export default function ServicosPage() {
         });
       }
 
+      if (!financeEditable) for (const key of ["monthlyValue", "totalValue", "paymentMethod", "installments", "dataPrimeiraParcela"]) delete body[key];
       await fetch(`/api/services/${editService.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -287,6 +295,12 @@ export default function ServicosPage() {
     } finally {
       setEditLoading(false);
     }
+  }
+
+  async function quickEdit(service: ServiceData, changes: Record<string, unknown>) {
+    const result = await apiJson(`/api/services/${service.id}`, "PATCH", changes);
+    setServices(previous => previous.map(item => item.id === service.id ? { ...item, ...result } : item));
+    await fetchServices(true);
   }
 
   async function handleDelete(id: string) {
@@ -464,8 +478,8 @@ export default function ServicosPage() {
           Nenhum servico {activeTab === "RECURRING" ? "recorrente" : "avulso"} cadastrado.
         </div>
       ) : activeTab === "RECURRING" ? (
-        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-          <table className="w-full">
+        <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+          <table className="w-full min-w-[1000px]">
             <thead>
               <tr className="border-b border-gray-200">
                 <th className="text-left text-xs text-gray-400 font-medium px-5 py-3 uppercase tracking-wider">Servico</th>
@@ -481,23 +495,18 @@ export default function ServicosPage() {
             <tbody>
               {filtered.map((s) => (
                 <tr key={s.id} className="border-b border-gray-200 hover:bg-gray-50">
-                  <td className="px-5 py-3.5 text-sm text-gray-700">{s.name}</td>
-                  <td className="px-5 py-3.5 text-sm text-gray-600"><ClientIdentity client={s.client} /></td>
+                  <td className="px-5 py-3.5 text-sm text-gray-700"><InlineField label={`Nome do serviço — ${s.client.name}`} value={s.name || ""} display={s.name || "Sem nome"} editable={editable} maxLength={200} required onSave={name => quickEdit(s, { name })} /></td>
+                  <td className="px-5 py-3.5 text-sm text-gray-600"><InlineField label={`Cliente do serviço — ${s.name || s.client.name}`} type="select" value={s.clientId} display={<ClientIdentity client={s.client} />} editable={editable} options={clients.map(c => ({ value:c.id,label:c.name }))} required onSave={clientId => quickEdit(s, { clientId })} /></td>
                   {financialVisible && <td className="px-5 py-3.5 text-sm text-emerald-600">
-                    {s.monthlyValue ? `R$ ${s.monthlyValue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "-"}
+                    <InlineField label={`Valor mensal (R$) — ${s.client.name}`} type="number" value={String(s.monthlyValue ?? "")} display={s.monthlyValue != null ? `R$ ${s.monthlyValue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "—"} editable={financeEditable} min={0} required onSave={monthlyValue => quickEdit(s, { monthlyValue: Number(monthlyValue) })} />
                   </td>}
-                  <td className="px-5 py-3.5 text-sm text-gray-500">{s.contractMonths ? `${s.contractMonths} meses` : "-"}</td>
+                  <td className="px-5 py-3.5 text-sm text-gray-500"><InlineField label={`Duração em meses — ${s.client.name}`} type="number" value={String(s.contractMonths ?? "")} display={s.contractMonths ? `${s.contractMonths} meses` : "—"} editable={editable} min={1} max={1200} onSave={contractMonths => quickEdit(s, { contractMonths: contractMonths ? Number(contractMonths) : null })} /></td>
                   <td className="px-5 py-3.5">
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[s.status] || ""}`}>
-                      {statusLabels[s.status] || s.status}
-                    </span>
+                    <InlineField label={`Status do serviço — ${s.client.name}`} type="select" value={s.status} display={<span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[s.status] || ""}`}>{statusLabels[s.status] || s.status}</span>} editable={editable} options={STATUS_OPTIONS_RECURRING} onSave={status => quickEdit(s, { status })} />
                   </td>
                   {financialVisible && <td className="px-5 py-3.5"><AsaasStatus service={s} /></td>}
                   <td className="px-5 py-3.5">
-                    <div className="flex gap-1.5">
-                      {s.metaAds && <span className="text-[10px] text-blue-600/80 bg-blue-500/10 px-1.5 py-0.5 rounded">Meta</span>}
-                      {s.googleAds && <span className="text-[10px] text-emerald-600/80 bg-emerald-500/10 px-1.5 py-0.5 rounded">Google</span>}
-                    </div>
+                    <InlineField label={`Canais de anúncio — ${s.client.name}`} type="select" value={s.metaAds && s.googleAds ? "both" : s.metaAds ? "meta" : s.googleAds ? "google" : ""} display={[s.metaAds ? "Meta" : "", s.googleAds ? "Google" : ""].filter(Boolean).join(" · ") || "—"} editable={editable} options={[{value:"",label:"Sem anúncios"},{value:"meta",label:"Meta"},{value:"google",label:"Google"},{value:"both",label:"Meta e Google"}]} onSave={value => quickEdit(s, { metaAds: value === "meta" || value === "both", googleAds: value === "google" || value === "both" })} />
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     <div className="flex items-center justify-end gap-1">
