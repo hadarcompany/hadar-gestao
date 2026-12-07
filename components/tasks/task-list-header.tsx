@@ -10,10 +10,11 @@ import { cn } from "@/lib/utils";
 /** Cabeçalho da lista de tarefas: clicar na coluna ordena, clicar de novo inverte. */
 export function TaskListHeader({
   sort, onSort, showClient = true, showLabels = true,
-  visibleColumns = DEFAULT_TASK_COLUMNS, onVisibleColumnsChange,
+  visibleColumns = DEFAULT_TASK_COLUMNS, onVisibleColumnsChange, reorderable = false,
 }: {
-  sort: SortState;
-  onSort: (key: SortKey) => void;
+  sort?: SortState;
+  onSort?: (key: SortKey) => void;
+  reorderable?: boolean;
   showClient?: boolean;
   showLabels?: boolean;
   visibleColumns?: TaskColumnKey[];
@@ -31,7 +32,8 @@ export function TaskListHeader({
   }
 
   function Col({ k, label, className }: { k: SortKey; label: string; className?: string }) {
-    const active = sort.key === k;
+    const active = sort?.key === k;
+    if (!onSort) return <span className={cn("flex items-center gap-1", className)}>{label}</span>;
     return (
       <button
         type="button"
@@ -45,21 +47,22 @@ export function TaskListHeader({
       >
         {label}
         {active
-          ? (sort.dir === "asc" ? <ChevronUp size={12} /> : <ChevronDown size={12} />)
+          ? (sort?.dir === "asc" ? <ChevronUp size={12} /> : <ChevronDown size={12} />)
           : <ChevronsUpDown size={11} className="opacity-25" />}
       </button>
     );
   }
 
   return (
-    <div style={taskTableWidths(visibleColumns, showClient, showLabels)} className="flex min-w-[var(--task-min)] sm:min-w-[var(--task-min-sm)] lg:min-w-[var(--task-min-lg)] items-center gap-3 px-3 py-2 bg-gray-50 border-b border-gray-200 text-[11px] font-semibold uppercase tracking-wide text-gray-400 select-none">
+    <div style={taskTableWidths(visibleColumns, showClient, showLabels, reorderable)} className="flex min-w-[var(--task-min)] sm:min-w-[var(--task-min-sm)] lg:min-w-[var(--task-min-lg)] items-center gap-3 px-3 py-2 bg-gray-50 border-b border-gray-200 text-[11px] font-semibold uppercase tracking-wide text-gray-500 select-none">
+      {reorderable && <span className="w-6 shrink-0" title="Arraste para reorganizar"><span className="sr-only">Ordem</span></span>}
       <span className="w-[17px] shrink-0" />
       {isVisible("status") && <Col k="status" label="Status" className="w-[176px] shrink-0" />}
       {isVisible("priority") && <Col k="priority" label="Prioridade" className="w-[88px] shrink-0" />}
-      <Col k="title" label="Tarefa" className="flex-1 min-w-[180px]" />
-      {showLabels && isVisible("labels") && <span className="hidden lg:block w-[240px] shrink-0">Etiquetas</span>}
-      {showClient && isVisible("client") && <Col k="client" label="Cliente" className="hidden sm:flex w-28 shrink-0" />}
-      {isVisible("assignee") && <Col k="assignee" label="Responsável" className="w-[104px] shrink-0" />}
+      <Col k="title" label="Tarefa" className="flex-1 min-w-[320px]" />
+      {showLabels && isVisible("labels") && <span className="hidden lg:block w-[200px] shrink-0">Etiquetas</span>}
+      {showClient && isVisible("client") && <Col k="client" label="Cliente" className="hidden sm:flex w-40 shrink-0" />}
+      {isVisible("assignee") && <Col k="assignee" label="Responsável" className="w-40 shrink-0" />}
       {isVisible("dueDate") && <Col k="dueDate" label="Prazo" className="w-24 shrink-0 justify-end" />}
       {isVisible("publishDate") && <Col k="publishDate" label="Publicação" className="w-24 shrink-0 justify-end" />}
       <div className="relative w-[220px] shrink-0 flex justify-end">

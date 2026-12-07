@@ -11,7 +11,7 @@ export function LabelChip({ name, color, className }: { name: string; color: str
   return (
     <span
       title={name}
-      className={cn("inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap max-w-[130px] truncate", className)}
+      className={cn("inline-flex max-w-full items-center break-words whitespace-normal rounded-md px-2 py-0.5 text-[11px] font-medium", className)}
       style={{ backgroundColor: color, color: labelTextColor(color) }}
     >
       {name}

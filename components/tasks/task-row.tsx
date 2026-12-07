@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { type TaskData, type UserSummary } from "@/lib/types";
 import { getTaskBucket, formatDayMonthBR } from "@/lib/dates";
 import { Avatar } from "@/components/ui/avatar";
@@ -31,6 +31,7 @@ interface TaskRowProps {
   onUpdated: (task: TaskData) => void;
   onCloned?: (task: TaskData) => void;
   onOpenDetail: (task: TaskData) => void;
+  orderHandle?: ReactNode;
 }
 
 async function patchTask(id: string, body: Record<string, unknown>): Promise<TaskData> {
@@ -45,7 +46,7 @@ async function patchTask(id: string, body: Record<string, unknown>): Promise<Tas
 
 export function TaskRow({
   task, users, showClient = true, visibleColumns = DEFAULT_TASK_COLUMNS,
-  onUpdated, onCloned, onOpenDetail,
+  onUpdated, onCloned, onOpenDetail, orderHandle,
 }: TaskRowProps) {
   const { user } = useAuth();
   const editable = !!user && (canEdit(user, "tarefas") || (canEdit(user, "meu-trabalho") && task.assignees.some(a => a.user.id === user.id)));
@@ -62,6 +63,7 @@ export function TaskRow({
   const dateInputRef = useRef<HTMLInputElement>(null);
   const publishDateInputRef = useRef<HTMLInputElement>(null);
   const assigneeRef = useRef<HTMLButtonElement>(null);
+  const descriptionRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { setTitleValue(task.title); }, [task.title]);
   useEffect(() => { if (editingTitle) { titleInputRef.current?.focus(); titleInputRef.current?.select(); } }, [editingTitle]);
@@ -159,9 +161,10 @@ export function TaskRow({
   return (
     <><div
       onClick={() => onOpenDetail(task)}
-      style={taskTableWidths(visibleColumns, showClient)}
+      style={taskTableWidths(visibleColumns, showClient, true, !!orderHandle)}
       className="group relative flex min-w-[var(--task-min)] sm:min-w-[var(--task-min-sm)] lg:min-w-[var(--task-min-lg)] items-center gap-3 px-3 py-2 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors text-sm cursor-pointer"
     >
+      {orderHandle}
       {/* concluir / reabrir */}
       <button
         type="button"
@@ -187,9 +190,9 @@ export function TaskRow({
       /></div>}
 
       {/* título: clique renomeia; o resto da linha abre a tarefa */}
-      <div className="flex-1 min-w-[180px]">
-        <div className="mb-0.5 truncate text-[11px] leading-4 text-gray-500"><InlineField label={`Categoria — ${task.title}`} type="select" value={explicitTaskCategory(task)} display={taskContextLabel(task)} editable={editable} options={[{ value: "", label: "Automática (tipo ou origem da tarefa)" }, ...TASK_CATEGORIES]} onSave={async taskCategory => onUpdated(await patchTask(task.id, { taskCategory }))} /></div>
-        <div className="flex items-center gap-1.5">
+      <div className="flex-1 min-w-[320px]">
+        <div className="mb-0.5 break-words text-[11px] leading-4 text-gray-500"><InlineField label={`Categoria — ${task.title}`} type="select" value={explicitTaskCategory(task)} display={taskContextLabel(task)} editable={editable} options={[{ value: "", label: "Automática (tipo ou origem da tarefa)" }, ...TASK_CATEGORIES]} onSave={async taskCategory => onUpdated(await patchTask(task.id, { taskCategory }))} /></div>
+        <div className="flex flex-wrap items-center gap-1.5">
         {editingTitle ? (
           <input
             ref={titleInputRef}
@@ -210,10 +213,10 @@ export function TaskRow({
             tabIndex={0}
             onClick={(e) => { e.stopPropagation(); setEditingTitle(true); }}
             onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setEditingTitle(true); } }}
-            title="Clique para renomear"
+            title={`${task.title} · Clique para renomear`}
             className={cn(
-              "truncate text-left font-medium max-w-[280px] cursor-text rounded px-0.5 -mx-0.5 hover:bg-white hover:ring-1 hover:ring-gray-200",
-              isDone ? "text-gray-400 line-through" : "text-gray-800"
+              "min-w-0 flex-1 whitespace-normal break-words text-left font-medium cursor-text rounded px-0.5 -mx-0.5 hover:bg-white hover:ring-1 hover:ring-gray-200",
+              isDone ? "text-gray-600 line-through" : "text-gray-800"
             )}
           >
             {saving === "title" ? <Loader2 size={12} className="inline animate-spin mr-1" /> : null}
@@ -223,24 +226,25 @@ export function TaskRow({
         {task.description && (
           <div className="relative shrink-0">
             <button
+              ref={descriptionRef}
               type="button"
               onClick={(e) => { e.stopPropagation(); setShowDescription((v) => !v); }}
               onMouseEnter={() => setShowDescription(true)}
               onMouseLeave={() => setShowDescription(false)}
               aria-expanded={showDescription}
               aria-label="Ver descrição da tarefa"
-              className="text-gray-300 hover:text-accent transition-colors"
+              className="text-gray-500 hover:text-accent transition-colors"
             >
               <Info size={13} />
             </button>
-            {showDescription && (
+            <Floating anchorRef={descriptionRef} open={showDescription} onClose={() => setShowDescription(false)} width={320} className="p-3">
               <div
                 role="tooltip"
-                className="absolute z-20 top-full left-0 mt-1 w-64 max-h-40 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-xs text-gray-600 whitespace-pre-wrap"
+                className="max-h-40 overflow-y-auto text-xs text-gray-600 whitespace-pre-wrap break-words"
               >
                 {task.description}
               </div>
-            )}
+            </Floating>
           </div>
         )}
         {!!(task.attachments?.length ?? task._count?.attachments) && (
@@ -260,7 +264,7 @@ export function TaskRow({
       </div>
 
       {/* etiquetas */}
-      {isVisible("labels") && <div className="hidden lg:flex w-[240px] shrink-0">
+      {isVisible("labels") && <div className="hidden lg:flex w-[200px] shrink-0">
         <TaskLabels
           compact
           labelIds={task.labelIds ?? []}
@@ -270,8 +274,8 @@ export function TaskRow({
 
       {/* client */}
       {showClient && isVisible("client") && (
-        <div className="hidden sm:block w-28 shrink-0 text-xs text-gray-500" onClick={event => event.stopPropagation()}>
-          <InlineField label={`Cliente — ${task.title}`} type="select" value={task.clientId || ""} display={<span className="flex items-center gap-1.5 truncate">{task.client && <Avatar name={task.client.name} image={task.client.logoUrl} size={18} className="text-[8px] object-contain" />}<span className="truncate">{task.client?.name ?? "Sem cliente"}</span></span>} editable={editable}
+        <div className="hidden sm:block w-40 shrink-0 text-xs text-gray-500" onClick={event => event.stopPropagation()}>
+          <InlineField label={`Cliente — ${task.title}`} type="select" value={task.clientId || ""} display={<span className="flex items-center gap-1.5">{task.client && <Avatar name={task.client.name} image={task.client.logoUrl} size={18} className="shrink-0 text-[8px] object-contain" />}<span className="min-w-0 break-words">{task.client?.name ?? "Sem cliente"}</span></span>} editable={editable}
             options={[{ value: task.clientId || "", label: task.client?.name || "Sem cliente" }]}
             loadOptions={async () => [{ value: "", label: "Sem cliente" }, ...(await lookupJson("/api/clients?view=lookup")).map((client: { id: string; name: string }) => ({ value: client.id, label: client.name }))]}
             onSave={async clientId => onUpdated(await patchTask(task.id, { clientId: clientId || null }))} />
@@ -279,16 +283,16 @@ export function TaskRow({
       )}
 
       {/* responsável / transferir: o painel flutua fora da lista para não ser cortado */}
-      {isVisible("assignee") && <div className="w-[104px] shrink-0" onClick={(e) => e.stopPropagation()}>
+      {isVisible("assignee") && <div className="w-40 shrink-0" onClick={(e) => e.stopPropagation()}>
         <button
           ref={assigneeRef}
           type="button"
           onClick={() => setShowTransfer((v) => !v)}
           title="Transferir responsável"
-          className="flex items-center gap-1 rounded-full hover:bg-gray-100 pr-1.5 pl-0.5 py-0.5 transition-colors"
+          className="flex w-full items-center gap-1 rounded-lg hover:bg-gray-100 pr-1.5 pl-0.5 py-0.5 transition-colors"
         >
           <Avatar name={assignee?.name} image={assignee?.image} size={24} className="text-[10px]" />
-          <span className="hidden md:inline text-xs text-gray-500 truncate max-w-[70px]">
+          <span className="min-w-0 break-words text-left text-xs leading-4 text-gray-500">
             {assignee?.name ?? "Sem responsável"}{extraAssignees > 0 ? ` +${extraAssignees}` : ""}
           </span>
         </button>

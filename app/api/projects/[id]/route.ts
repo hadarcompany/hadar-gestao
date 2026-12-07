@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
-import { PROJECT_INCLUDE, PROJECT_STATUS_VALUES } from "@/lib/projects-server";
+import { PROJECT_INCLUDE, PROJECT_STATUS_VALUES, withProjectTaskOrder } from "@/lib/projects-server";
 
 export async function PATCH(req: NextRequest, { params: routeParams }: { params: Promise<{ id: string }> }) {
   const params = await routeParams;
@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
     include: PROJECT_INCLUDE,
   });
 
-  return NextResponse.json(await withMedia(project));
+  return NextResponse.json(await withMedia((await withProjectTaskOrder([project]))[0]));
 }
 
 /** Exclui só o projeto: as tarefas continuam existindo, apenas sem projeto. */

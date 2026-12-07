@@ -14,7 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { SelectField } from "@/components/ui/select-field";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ClientIdentity } from "@/components/clients/client-identity";
-import { TaskRow } from "@/components/tasks/task-row";
+import { ProjectTaskList } from "@/components/projects/project-task-list";
+import { orderProjectTasks } from "@/lib/project-task-order";
 import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
 import { CreateTaskModal } from "@/components/tasks/create-task-modal";
 import { PROJECT_STATUSES, PROJECT_COLORS, projectProgress, projectStatusInfo, type ProjectData } from "@/lib/projects";
@@ -159,6 +160,10 @@ export default function ProjetosPage() {
     setProjects((prev) => prev.map((p) => (p.id === clone.projectId ? { ...p, tasks: [...p.tasks, clone] } : p)));
   }
 
+  function updateOrder(projectId: string, taskIds: string[], taskOrderVersion: number) {
+    setProjects(previous => previous.map(project => project.id === projectId ? { ...project, tasks: orderProjectTasks(project.tasks, { taskIds }), taskOrderVersion } : project));
+  }
+
   return (
     <div className="min-h-screen bg-transparent w-full pb-10">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-5 gap-3">
@@ -212,7 +217,7 @@ export default function ProjetosPage() {
                       {open ? <ChevronDown size={16} style={{ color }} /> : <ChevronRight size={16} style={{ color }} />}
                     </button>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold" style={{ color }}><InlineField label={`Nome do projeto — ${p.name}`} value={p.name} display={p.name} editable={editable} required maxLength={200} onSave={name => quickEdit(p, { name })} /></div>
+                      <div className="break-words text-sm font-semibold" style={{ color }}><InlineField label={`Nome do projeto — ${p.name}`} value={p.name} display={p.name} editable={editable} required maxLength={200} onSave={name => quickEdit(p, { name })} /></div>
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500"><span>{total} {total === 1 ? "tarefa" : "tarefas"}</span><InlineField label={`Cliente do projeto — ${p.name}`} type="select" value={p.clientId || ""} display={p.client?.name || "Sem cliente"} editable={editable} options={[{value:"",label:"Sem cliente"},...clients.map(c => ({value:c.id,label:c.name}))]} onSave={clientId => quickEdit(p, { clientId: clientId || null })} /></div>
                     </div>
                   </div>
@@ -244,24 +249,16 @@ export default function ProjetosPage() {
                 </div>
 
                 {open && (
-                  <div className="border-t border-gray-100 overflow-x-auto">
+                  <div className="border-t border-gray-100">
                     {p.tasks.length === 0 ? (
                       <div className="flex items-center justify-between px-4 py-4 text-xs text-gray-400">
                         Nenhuma tarefa neste projeto ainda.
                         <button onClick={() => setNewTaskFor(p)} className="font-medium text-accent hover:text-accent-dark">Adicionar tarefa</button>
                       </div>
                     ) : (
-                      p.tasks.map((t) => (
-                        <TaskRow
-                          key={t.id}
-                          task={t}
-                          users={users}
-                          showClient={!p.client}
-                          onUpdated={updateTask}
-                          onCloned={addClone}
-                          onOpenDetail={setSelectedTask}
-                        />
-                      ))
+                      <ProjectTaskList projectId={p.id} tasks={p.tasks} version={p.taskOrderVersion} users={users} showClient={!p.client}
+                        onUpdated={updateTask} onCloned={addClone} onOpenDetail={setSelectedTask} onReload={fetchProjects}
+                        onReordered={(ids, version) => updateOrder(p.id, ids, version)} />
                     )}
                   </div>
                 )}

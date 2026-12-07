@@ -21,6 +21,7 @@ export interface ProjectData {
   client: { id: string; name: string; logoUrl?: string | null } | null;
   createdAt: string;
   tasks: TaskData[];
+  taskOrderVersion?: number;
 }
 
 export function projectStatusInfo(status: string) {

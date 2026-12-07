@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { workflowAuth, workflowError, text } from "@/lib/workflows/http";
 import { Prisma } from "@prisma/client";
 import { addDaysToKey } from "@/lib/dates";
+import { withProjectTaskOrder } from "@/lib/projects-server";
 const route = "/api/projects/templates";
 interface TemplateTask { title: string; description: string | null; type: string | null; priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT"; area: string | null; offsetDays: number; checklist: Prisma.InputJsonValue; assigneeIds: string[] }
 export async function GET(req: Request) {
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
     const name = text(body.name, 200, true), description = text(body.description, 4000);
     // An existing project is the visual template editor: tasks, checklists,
     // assignees and dates are copied as relative offsets, never completed state.
-    const project = await prisma.project.findUniqueOrThrow({ where: { id: text(body.projectId, 100, true) }, include: { tasks: { include: { assignees: true }, orderBy: { createdAt: "asc" } } } });
+    const project = (await withProjectTaskOrder([await prisma.project.findUniqueOrThrow({ where: { id: text(body.projectId, 100, true) }, include: { tasks: { include: { assignees: true }, orderBy: { createdAt: "asc" } } } })]))[0];
     if (!project.tasks.length || project.tasks.length > 100) throw new Error("O modelo precisa ter entre 1 e 100 tarefas.");
     const anchor = Math.min(...project.tasks.filter(t => t.dueDate).map(t => +t.dueDate!));
     const tasks = project.tasks.map(task => ({ title: task.title, description: task.description, type: task.type, priority: task.priority, area: task.area,

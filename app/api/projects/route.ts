@@ -6,7 +6,7 @@ import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { createClientOnboarding } from "@/lib/onboarding";
-import { PROJECT_INCLUDE, PROJECT_STATUS_VALUES } from "@/lib/projects-server";
+import { PROJECT_INCLUDE, PROJECT_STATUS_VALUES, withProjectTaskOrder } from "@/lib/projects-server";
 
 export async function GET(req: NextRequest) {
   const auth = await getServerAuth();
@@ -34,7 +34,8 @@ export async function GET(req: NextRequest) {
     include: compact ? { ...PROJECT_INCLUDE, tasks: { ...PROJECT_INCLUDE.tasks, include: TASK_COMPACT_INCLUDE, omit: { description: true, checklist: true } } } : PROJECT_INCLUDE,
     orderBy: { createdAt: "desc" },
   });
-  return NextResponse.json(await withMedia(compact ? projects.map(project => ({ ...project, tasks: project.tasks.map(compactTask) })) : projects));
+  const ordered = await withProjectTaskOrder(projects);
+  return NextResponse.json(await withMedia(compact ? ordered.map(project => ({ ...project, tasks: project.tasks.map(compactTask) })) : ordered));
 }
 
 export async function POST(req: NextRequest) {
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
     if (!client) return NextResponse.json({ error: "Selecione o cliente do onboarding" }, { status: 400 });
     const id = await createClientOnboarding(client, auth.id);
     const project = await prisma.project.findUnique({ where: { id }, include: PROJECT_INCLUDE });
-    return NextResponse.json(await withMedia(project), { status: 201 });
+    return NextResponse.json(await withMedia(project ? (await withProjectTaskOrder([project]))[0] : null), { status: 201 });
   }
 
   const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -72,5 +73,5 @@ export async function POST(req: NextRequest) {
     include: PROJECT_INCLUDE,
   });
 
-  return NextResponse.json(await withMedia(project), { status: 201 });
+  return NextResponse.json(await withMedia((await withProjectTaskOrder([project]))[0]), { status: 201 });
 }
