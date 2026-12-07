@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { workflowAuth, workflowError, text } from "@/lib/workflows/http";
 import { reviewCycle } from "@/lib/workflows/schedule";
 import { isAdmin, canView } from "@/lib/permissions";
+import { operationFields, safeOperationLink } from "@/lib/client-operations";
 
 const ROUTE = "/api/clients/operations";
 export async function GET(req: Request) {
@@ -10,7 +11,7 @@ export async function GET(req: Request) {
   if (clientId) return Response.json(await prisma.clientOperationReview.findMany({ where: { clientId }, orderBy: { checkedAt: "desc" }, take: 60 }));
   const financial = canView(access.auth!, "financeiro");
   const [clients, setting] = await Promise.all([
-    prisma.client.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, name: true, operations: true, services: { select: { id: true, name: true, type: true, status: true } }, ...(financial ? { receivables: { where: { status: { in: ["PENDING", "OVERDUE"] as ("PENDING" | "OVERDUE")[] } }, select: { status: true, dueDate: true } } } : {}) }, orderBy: { name: "asc" } }),
+    prisma.client.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, name: true, operations: true, _count: { select: { documents: true } }, services: { select: { id: true, name: true, type: true, status: true } }, ...(financial ? { receivables: { where: { status: { in: ["PENDING", "OVERDUE"] as ("PENDING" | "OVERDUE")[] } }, select: { status: true, dueDate: true } } } : {}) }, orderBy: { name: "asc" } }),
     prisma.workflowSetting.findUnique({ where: { key: "relationship-owner" } }),
   ]);
   return Response.json({ cycle: reviewCycle(), clients: clients.map(client => { const pending = (client as unknown as {receivables?:{status:string;dueDate:Date}[]}).receivables || []; const {receivables: _, ...safe} = client as typeof client & {receivables?:unknown}; return {...safe, serviceBilling: !financial ? "Sem acesso" : pending.some(r=>r.status === "OVERDUE" || r.dueDate.toISOString().slice(0,10) < new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"})) ? "Em atraso" : pending.length ? "A vencer" : "Sem pendências"}; }), ownerId: (setting?.value as { userId?: string })?.userId || null });
@@ -28,21 +29,31 @@ export async function PATCH(req: Request) {
       return Response.json({ ok: true });
     }
     const clientId = text(body.clientId, 100, true);
-    const input = body.fields || {};
-    const fields = {
-      observation: text(input.observation, 4000), channels: text(input.channels, 200),
-      creditDueDay: input.creditDueDay == null || input.creditDueDay === "" ? null : Number(input.creditDueDay),
-      paymentMethod: text(input.paymentMethod, 30), creditStatus: text(input.creditStatus, 30),
-      budgetCents: Number(input.budgetCents || 0), temperature: text(input.temperature, 30),
-      relationship: input.relationship === true,
-    };
-    if ((fields.creditDueDay !== null && (!Number.isInteger(fields.creditDueDay) || fields.creditDueDay < 1 || fields.creditDueDay > 31)) || !Number.isSafeInteger(fields.budgetCents) || fields.budgetCents < 0) throw new Error("Dia de vencimento ou orçamento inválido.");
-    if (!["", "cartao", "pix", "boleto"].includes(fields.paymentMethod) || !["", "regular", "pendente", "vencido"].includes(fields.creditStatus) || !["", "otimo", "bom", "ruim"].includes(fields.temperature)) throw new Error("Selecione uma opção válida.");
+    if (!Number.isSafeInteger(body.version) || body.version < 0) throw new Error("Atualize a tabela antes de salvar.");
+    if (body.fields !== undefined && (!body.fields || typeof body.fields !== "object" || Array.isArray(body.fields))) throw new Error("Revise os campos informados.");
+    if (body.checked !== undefined && typeof body.checked !== "boolean") throw new Error("Conferência inválida.");
+    // One server-side cycle for the whole request, including requests crossing midnight.
+    const now = new Date(), cycle = reviewCycle(now);
     const result = await prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"operations:" + clientId}))`;
       const client = await tx.client.findUniqueOrThrow({ where: { id: clientId }, select: { id: true, name: true } });
       const old = await tx.clientOperations.findUnique({ where: { clientId } });
       if ((old?.version || 0) !== body.version) throw new Error("Outra pessoa atualizou este cliente. Atualize a tabela antes de salvar.");
+      // A confirmation-only request must not clear fields. Older clients must also
+      // preserve links and any imported metadata they do not know about.
+      const input = { ...operationFields(old?.fields), ...body.fields };
+      const fields = {
+        ...input,
+        observation: text(input.observation, 4000), channels: text(input.channels, 200),
+        creditDueDay: input.creditDueDay == null || input.creditDueDay === "" ? null : Number(input.creditDueDay),
+        paymentMethod: text(input.paymentMethod, 30), creditStatus: text(input.creditStatus, 30),
+        budgetCents: input.budgetCents, temperature: text(input.temperature, 30),
+        relationship: input.relationship === true,
+        mentalMapUrl: text(input.mentalMapUrl, 2000), googleBusinessUrl: text(input.googleBusinessUrl, 2000),
+      };
+      if ((fields.creditDueDay !== null && (!Number.isInteger(fields.creditDueDay) || fields.creditDueDay < 1 || fields.creditDueDay > 31)) || !Number.isSafeInteger(fields.budgetCents) || fields.budgetCents < 0) throw new Error("Dia de vencimento ou orçamento inválido.");
+      if (!["", "cartao", "pix", "boleto"].includes(fields.paymentMethod) || !["", "regular", "pendente", "vencido"].includes(fields.creditStatus) || !["", "otimo", "bom", "ruim"].includes(fields.temperature)) throw new Error("Selecione uma opção válida.");
+      for (const link of [fields.mentalMapUrl, fields.googleBusinessUrl]) if (link && !safeOperationLink(link)) throw new Error("Use um link completo começando com https:// ou http://, sem usuário e senha.");
       let relationshipTaskId = old?.relationshipTaskId || null;
       if (fields.relationship) {
         const open = relationshipTaskId ? await tx.task.findFirst({ where: { id: relationshipTaskId, status: { notIn: ["COMPLETED", "CANCELLED"] } }, select: { id: true } }) : null;
@@ -57,10 +68,10 @@ export async function PATCH(req: Request) {
         }
       }
       const checked = typeof body.checked === "boolean" ? body.checked : null;
-      const review = checked === true ? { checkedCycle: reviewCycle(), checkedAt: new Date(), checkedBy: auth.name } : checked === false ? { checkedCycle: null, checkedAt: null, checkedBy: null } : {};
-      if (checked === true) await tx.clientOperationReview.upsert({ where: { clientId_cycle: { clientId, cycle: reviewCycle() } }, create: { clientId, cycle: reviewCycle(), checkedAt: new Date(), checkedBy: auth.name, snapshot: fields }, update: { checkedAt: new Date(), checkedBy: auth.name, snapshot: fields } });
+      const review = checked === true ? { checkedCycle: cycle, checkedAt: now, checkedBy: auth.name } : checked === false ? { checkedCycle: null, checkedAt: null, checkedBy: null } : {};
+      if (checked === true) await tx.clientOperationReview.upsert({ where: { clientId_cycle: { clientId, cycle } }, create: { clientId, cycle, checkedAt: now, checkedBy: auth.name, snapshot: fields }, update: { checkedAt: now, checkedBy: auth.name, snapshot: fields } });
       return tx.clientOperations.upsert({ where: { clientId }, create: { clientId, fields, relationshipTaskId, ...review, version: 1 }, update: { fields, relationshipTaskId, ...review, version: { increment: 1 } } });
     });
-    return Response.json(result);
+    return Response.json({ ...result, cycle });
   } catch (error) { return workflowError(error); }
 }
