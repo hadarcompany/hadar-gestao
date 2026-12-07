@@ -6,7 +6,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
 import { SelectField } from "@/components/ui/select-field";
 import { ClientIdentity } from "@/components/clients/client-identity";
-import { TaskRow } from "@/components/tasks/task-row";
+import { ProjectTaskList } from "@/components/projects/project-task-list";
+import { orderProjectTasks } from "@/lib/project-task-order";
 import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
 import { projectProgress, type ProjectData } from "@/lib/projects";
 import { isOverdue } from "@/lib/dates";
@@ -46,7 +47,7 @@ export default function OnboardingPage() {
   const fetchProjects = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/projects?kind=ONBOARDING");
+      const res = await fetch("/api/projects?kind=ONBOARDING&view=compact");
       if (res.ok) setProjects(await res.json());
     } finally {
       setLoading(false);
@@ -181,7 +182,7 @@ export default function OnboardingPage() {
           <p className="text-xs text-gray-400">Cadastre um cliente ativo ou use &quot;Iniciar onboarding&quot; para um cliente existente.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+        <div className="space-y-4">
           {visible.map((p) => {
             const { done, total, pct } = projectProgress(p.tasks);
             const finished = isFinished(p);
@@ -192,8 +193,8 @@ export default function OnboardingPage() {
                 <div className="px-4 pt-4 pb-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-gray-900 truncate">
-                        {p.client ? <ClientIdentity client={p.client} size={24} /> : p.name}
+                      <div className="break-words text-sm font-semibold text-gray-900">
+                        {p.client ? <ClientIdentity client={p.client} size={24} wrap /> : p.name}
                       </div>
                       <p className="text-[11px] text-gray-400 mt-1">
                         Iniciado em {new Date(p.createdAt).toLocaleDateString("pt-BR")} · {days === 0 ? "hoje" : `há ${days} ${days === 1 ? "dia" : "dias"}`}
@@ -215,9 +216,9 @@ export default function OnboardingPage() {
                   </div>
                 </div>
                 <div className="border-t border-gray-100">
-                  {p.tasks.map((t) => (
-                    <TaskRow key={t.id} task={t} users={users} showClient={false} onUpdated={updateTask} onOpenDetail={setSelectedTask} />
-                  ))}
+                  <ProjectTaskList projectId={p.id} tasks={p.tasks} version={p.taskOrderVersion} users={users} showClient={false}
+                    onUpdated={updateTask} onOpenDetail={setSelectedTask} onReload={fetchProjects}
+                    onReordered={(taskIds, taskOrderVersion) => setProjects(previous => previous.map(project => project.id === p.id ? { ...project, tasks: orderProjectTasks(project.tasks, { taskIds }), taskOrderVersion } : project))} />
                 </div>
               </div>
             );
