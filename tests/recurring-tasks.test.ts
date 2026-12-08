@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadRouteModule } from "./helpers/route-module";
-import { recurrenceFrequency, recurrenceState } from "../lib/workflows/recurring-tasks";
+import { recurrenceFrequency, recurrenceState, nextPlannedOccurrence } from "../lib/workflows/recurring-tasks";
 import { canVisitPage } from "../lib/page-access";
 import { guardApiRequest } from "../lib/api-guard";
 import { parseRecurrence, nextOccurrence, atLocal, localDay } from "../lib/workflows/schedule";
@@ -43,7 +43,28 @@ test("personal recurrence listing scopes seed and occurrences and never exposes 
   const rows = await (await route.GET(new Request("https://app.test/api/tasks/recurring?all=1"))).json();
   assert.equal(rows[0].taskId, "owned"); assert.equal(rows[0].title, "Task owned"); assert.equal(rows[0].editable, false);
   assert.equal(query.where.OR[0].seedTask.OR[0].createdById, "staff");
-  assert.equal(taskQuery.where.OR[0].createdById, "staff");
+  assert.equal(taskQuery.where.AND[1].OR[0].createdById, "staff");
+  assert.equal(taskQuery.where.AND[0].OR[1].AND[1].status.notIn.join(","), "COMPLETED,CANCELLED");
+});
+
+test("first task on December10 is the upcoming occurrence even when the worker creates the following task on December15", () => {
+  const monthly = { ...recurrence, mode: "monthly" as const, days: [1, 5, 10, 15, 20] };
+  const cursor = atLocal("2026-12-15", "08:00"), now = atLocal("2026-12-08", "16:00");
+  const tasks = [{ dueDate: new Date("2026-12-10T00:00:00Z"), status: "PENDING" }];
+  const result = nextPlannedOccurrence(monthly, cursor, tasks, now);
+  assert.deepEqual(result, { nextOccurrenceAt: "2026-12-10T11:00:00.000Z", nextAlreadyCreated: true });
+  assert.equal(cursor.toISOString(), "2026-12-15T11:00:00.000Z");
+  assert.equal(tasks.length, 1);
+});
+
+test("planned occurrence excludes past, completed/cancelled and undated tasks and handles prepared occurrences", () => {
+  const now = atLocal("2026-12-08", "16:00"), cursor = atLocal("2026-12-20", "08:00");
+  const task = (day: string, status = "PENDING") => ({ dueDate: new Date(day + "T00:00:00Z"), status });
+  const result = nextPlannedOccurrence(recurrence, cursor, [task("2026-12-05"), task("2026-12-09", "CANCELLED"), task("2026-12-09", "COMPLETED"), task("2026-12-15"), task("2026-12-10"), { dueDate: null, status: "PENDING" }], now);
+  assert.equal(result.nextOccurrenceAt, "2026-12-10T11:00:00.000Z"); assert.equal(result.nextAlreadyCreated, true);
+  assert.deepEqual(nextPlannedOccurrence(recurrence, atLocal("2026-12-09", "08:00"), [task("2026-12-10")], now), { nextOccurrenceAt: "2026-12-09T11:00:00.000Z", nextAlreadyCreated: false });
+  assert.deepEqual(nextPlannedOccurrence(recurrence, null, [task("2026-12-10")], now), { nextOccurrenceAt: "2026-12-10T11:00:00.000Z", nextAlreadyCreated: true });
+  assert.deepEqual(nextPlannedOccurrence(recurrence, null, [task("2026-12-05")], now), { nextOccurrenceAt: null, nextAlreadyCreated: false });
 });
 
 test("pause is locked, flag-only and refuses stale versions and unauthorized series editors", async () => {

@@ -11,3 +11,5 @@ A API exige sessão e permissão de leitura de tarefas, calendário ou Meu Traba
 O componente compartilhado `TaskLoading` informa carregamento indeterminado com ícone e texto, sem inventar percentual ou tempo restante. É usado em Tarefas, Meu Trabalho, Projetos (incluindo expansão), Onboarding, histórico e transições entre páginas. Respeita redução de movimento e anuncia o estado a leitores de tela.
 
 Validação: testes de isolamento, regras sem duplicidade, exclusão de lembretes, pausa sem sobrescrever configuração e versões concorrentes; suíte de cálculos semanal/mensal/após conclusão; build de produção; interação visual em fixture isolada com dados fictícios (busca, filtros, edição, pausa/retomada e celular).
+
+A coluna Próxima ocorrência considera a tarefa futura já criada (incluindo a primeira tarefa da série), além da próxima data de criação do worker. Por exemplo, primeira tarefa em 10/12 às 08h e cursor de criação em 15/12 mostram 10/12, com indicação “Tarefa já criada” e criação seguinte em 15/12. A leitura não altera o cursor nem gera tarefas. O editor nomeia esse cursor como “Próxima nova tarefa prevista”.

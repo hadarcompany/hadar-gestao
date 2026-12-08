@@ -2,10 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { workflowAuth, workflowError } from "@/lib/workflows/http";
 import { hasGlobalTaskAccess } from "@/lib/api-policy";
 import { canEdit } from "@/lib/permissions";
-import { parseRecurrence } from "@/lib/workflows/schedule";
+import { localDay, parseRecurrence } from "@/lib/workflows/schedule";
+import { nextPlannedOccurrence } from "@/lib/workflows/recurring-tasks";
 
 const taskSelect = {
-  id: true, title: true, status: true, createdById: true,
+  id: true, title: true, status: true, createdById: true, dueDate: true, workflowRuleId: true,
   client: { select: { id: true, name: true } },
   assignees: { select: { userId: true, user: { select: { id: true, name: true } } } },
 } as const;
@@ -27,10 +28,26 @@ export async function GET(req: Request) {
       },
       orderBy: [{ nextAt: "asc" }, { id: "asc" }],
     });
+    const now = new Date();
     const latest = await prisma.task.findMany({
-      where: { id: { in: rules.map(rule => rule.latestTaskId) }, ...(!global ? owned : {}) }, select: taskSelect,
+      where: { AND: [
+        { OR: [
+          { id: { in: rules.map(rule => rule.latestTaskId) } },
+          { AND: [
+            { OR: [{ id: { in: rules.map(rule => rule.seedTask.id) } }, { workflowRuleId: { in: rules.map(rule => rule.id) } }] },
+            { status: { notIn: ["COMPLETED", "CANCELLED"] }, dueDate: { gte: new Date(localDay(now) + "T00:00:00Z") } },
+          ] },
+        ] },
+        ...(!global ? [owned] : []),
+      ] }, select: taskSelect,
     });
     const byId = new Map(latest.map(task => [task.id, task]));
+    const seedRules = new Map(rules.map(rule => [rule.seedTask.id, rule.id]));
+    const planned = new Map<string, typeof latest>();
+    for (const task of latest) {
+      const ruleId = task.workflowRuleId || seedRules.get(task.id);
+      if (ruleId) { const tasks = planned.get(ruleId) || []; tasks.push(task); planned.set(ruleId, tasks); }
+    }
     const editable = canEdit(auth, "tarefas") || canEdit(auth, "meu-trabalho");
     return Response.json(rules.flatMap(rule => {
       const config = rule.config as { recurrence?: unknown } | null;
@@ -42,6 +59,7 @@ export async function GET(req: Request) {
       if (!task) return [];
       return [{ id: rule.id, taskId: task.id, title: task.title, taskStatus: task.status, client: task.client,
         assignees: task.assignees.map(a => a.user), recurrence, enabled: rule.enabled, nextAt: rule.nextAt,
+        ...nextPlannedOccurrence(recurrence, rule.nextAt, planned.get(rule.id) || [], now),
         updatedAt: rule.updatedAt, editable: editable && (rule.createdById === auth.id || hasGlobalTaskAccess(auth, true)) }];
     }));
   } catch (error) { return workflowError(error); }
