@@ -4,6 +4,16 @@ import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { PROJECT_INCLUDE, PROJECT_STATUS_VALUES, withProjectTaskOrder } from "@/lib/projects-server";
+import { loadCompactProjects } from "@/lib/fast-task-reads";
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await getServerAuth();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const denied = await guardApiRequest(auth, req, "/api/projects/[id]");
+  if (denied) return denied;
+  const [project] = await loadCompactProjects(null, (await params).id);
+  return project ? NextResponse.json({ ...project, tasksLoaded: true }) : NextResponse.json({ error: "Projeto não encontrado." }, { status: 404 });
+}
 
 export async function PATCH(req: NextRequest, { params: routeParams }: { params: Promise<{ id: string }> }) {
   const params = await routeParams;

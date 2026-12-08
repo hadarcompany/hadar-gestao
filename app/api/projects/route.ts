@@ -1,5 +1,3 @@
-import { TASK_COMPACT_INCLUDE } from "@/lib/task-transfer";
-import { compactTask } from "@/lib/task-list";
 import { guardApiRequest } from "@/lib/api-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/get-server-auth";
@@ -7,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { createClientOnboarding } from "@/lib/onboarding";
 import { PROJECT_INCLUDE, PROJECT_STATUS_VALUES, withProjectTaskOrder } from "@/lib/projects-server";
+import { loadCompactProjects, loadProjectBoard } from "@/lib/fast-task-reads";
 
 export async function GET(req: NextRequest) {
   const auth = await getServerAuth();
@@ -28,14 +27,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(projects);
   }
 
-  const compact = searchParams.get("view") === "compact";
+  if (searchParams.get("view") === "board") return NextResponse.json(await loadProjectBoard(kind));
+  if (searchParams.get("view") === "compact") return NextResponse.json(await loadCompactProjects(kind));
   const projects = await prisma.project.findMany({
     where,
-    include: compact ? { ...PROJECT_INCLUDE, tasks: { ...PROJECT_INCLUDE.tasks, include: TASK_COMPACT_INCLUDE, omit: { description: true, checklist: true } } } : PROJECT_INCLUDE,
+    include: PROJECT_INCLUDE,
     orderBy: { createdAt: "desc" },
   });
   const ordered = await withProjectTaskOrder(projects);
-  return NextResponse.json(await withMedia(compact ? ordered.map(project => ({ ...project, tasks: project.tasks.map(compactTask) })) : ordered));
+  return NextResponse.json(await withMedia(ordered));
 }
 
 export async function POST(req: NextRequest) {

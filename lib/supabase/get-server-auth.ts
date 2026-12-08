@@ -2,6 +2,7 @@ import { createSupabaseServerClient } from "./server";
 import type { AuthUser } from "@/types/auth";
 import { prisma } from "@/lib/prisma";
 import { trialExpired } from "@/lib/instance-trial";
+import { Prisma } from "@prisma/client";
 
 export async function getServerAuth(): Promise<AuthUser | null> {
   if (trialExpired()) return null;
@@ -15,12 +16,12 @@ export async function getServerAuth(): Promise<AuthUser | null> {
 
   // O e-mail é a fonte estável da identidade. O prisma_id gravado no token pode
   // ficar apontando para um usuário antigo depois de uma troca/recadastro.
-  const dbUser = user.email
-    ? await prisma.user.findFirst({
-        where: { email: { equals: user.email.trim(), mode: "insensitive" } },
-        select: { id: true, name: true, email: true, role: true, permissions: true },
-      })
-    : null;
+  // Select the image's presence/version, never its base64 content. This also
+  // gives /users/me its avatar URL without a second database round trip.
+  const [dbUser] = user.email ? await prisma.$queryRaw<AuthUser[]>(Prisma.sql`
+    SELECT id,name,email,role,permissions,
+      CASE WHEN image IS NOT NULL THEN '/api/users/'||id||'/avatar?v='||floor(extract(epoch FROM "updatedAt")*1000)::bigint::text ELSE NULL END AS image
+    FROM users WHERE lower(email)=lower(${user.email.trim()}) LIMIT 1`) : [];
 
   // Nunca reutilize prisma_id do token quando há um e-mail autenticado. Esse
   // metadado pode ficar velho após recriar/trocar uma conta e foi justamente o
@@ -34,7 +35,7 @@ export async function getServerAuth(): Promise<AuthUser | null> {
     role: dbUser.role,
     // A foto não trafega no token: é base64 e estouraria o limite de tamanho do
     // cookie de sessão (494 no Vercel). Quem precisa dela busca em /api/users/me.
-    image: null,
+    image: dbUser.image || null,
     permissions: (dbUser.permissions as Record<string, string>) ?? null,
   };
 }

@@ -1,6 +1,5 @@
-import { compactTask } from "@/lib/task-list";
 import { guardApiRequest } from "@/lib/api-guard";
-import { TASK_INCLUDE, TASK_COMPACT_INCLUDE } from "@/lib/task-transfer";
+import { TASK_INCLUDE } from "@/lib/task-transfer";
 import { areaForType } from "@/lib/areas";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/get-server-auth";
@@ -10,6 +9,7 @@ import { hasGlobalTaskAccess } from "@/lib/api-policy";
 import { TASK_FIELDS, pickWritableFields } from "@/lib/security-input";
 import { labelAssignment, labelIdsInput, notifyLabelAssignment } from "@/lib/workflows/label-assignment";
 import { newTaskWorkflow, createTaskWorkflow } from "@/lib/workflows/new-task-workflow";
+import { loadCompactTasks } from "@/lib/fast-task-reads";
 
 export async function GET(req: NextRequest) {
   const auth = await getServerAuth();
@@ -43,15 +43,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(Object.fromEntries(counts.map(row => [row.status, row._count._all])));
   }
 
+  if (searchParams.get("view") === "compact") return NextResponse.json(await loadCompactTasks({
+    status, clientId, priority, assigneeId, active: searchParams.get("scope") === "active", sort, order,
+    restrictedUserId: hasGlobalTaskAccess(auth) ? null : auth.id,
+  }));
+
   const tasks = await prisma.task.findMany({
     where,
-    include: searchParams.get("view") === "compact" ? TASK_COMPACT_INCLUDE : TASK_INCLUDE,
-    ...(searchParams.get("view") === "compact" ? { omit: { description: true, checklist: true } } : {}),
+    include: TASK_INCLUDE,
     orderBy: { [sort]: order },
   });
 
-  const result = searchParams.get("view") === "compact" ? tasks.map(compactTask) : tasks;
-  return NextResponse.json(await withMedia(result));
+  return NextResponse.json(await withMedia(tasks));
 }
 
 export async function POST(req: NextRequest) {

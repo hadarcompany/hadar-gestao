@@ -5,7 +5,7 @@ import { apiJson } from "@/components/workflows/controls";
 import { canEdit } from "@/lib/permissions";
 import { lookupJson } from "@/lib/lookup-client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { TemplateManager } from "@/components/projects/template-manager";
 import { Modal } from "@/components/ui/modal";
@@ -18,7 +18,7 @@ import { ProjectTaskList } from "@/components/projects/project-task-list";
 import { orderProjectTasks } from "@/lib/project-task-order";
 import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
 import { CreateTaskModal } from "@/components/tasks/create-task-modal";
-import { PROJECT_STATUSES, PROJECT_COLORS, projectProgress, projectStatusInfo, type ProjectData } from "@/lib/projects";
+import { PROJECT_STATUSES, PROJECT_COLORS, projectTaskProgress, projectStatusInfo, type ProjectData } from "@/lib/projects";
 import { formatDayMonthBR } from "@/lib/dates";
 import { type TaskData } from "@/lib/types";
 import { Plus, Loader2, ChevronDown, ChevronRight, Pencil, Trash2, FolderKanban, Calendar } from "lucide-react";
@@ -54,18 +54,52 @@ export default function ProjetosPage() {
   const [confirmDelete, setConfirmDelete] = useState<ProjectData | null>(null);
   const [newTaskFor, setNewTaskFor] = useState<ProjectData | null>(null);
   const [selectedTask, setSelectedTask] = useState<TaskData | null>(null);
+  const [taskErrors, setTaskErrors] = useState<Record<string, string>>({});
+  const [taskLoading, setTaskLoading] = useState<Record<string, boolean>>({});
+  const generation = useRef(0), taskRequests = useRef(new Map<string, AbortController>());
 
   const fetchProjects = useCallback(async () => {
+    const version = ++generation.current;
+    taskRequests.current.forEach(controller => controller.abort()); taskRequests.current.clear();
+    setTaskErrors({}); setTaskLoading({});
     setLoading(true);
     try {
-      const res = await fetch(includeOnboarding ? "/api/projects?view=compact" : "/api/projects?kind=GERAL&view=compact");
-      if (res.ok) setProjects(await res.json());
+      const res = await fetch(includeOnboarding ? "/api/projects?view=board" : "/api/projects?kind=GERAL&view=board");
+      if (!res.ok) throw new Error("Não foi possível carregar os projetos.");
+      const data = await res.json();
+      if (!Array.isArray(data)) throw new Error("Resposta de projetos inválida. Tente novamente.");
+      if (version === generation.current) { setProjects(data); setError(null); }
+    } catch (failure) {
+      if (version === generation.current) setError((failure as Error).message);
     } finally {
-      setLoading(false);
+      if (version === generation.current) setLoading(false);
     }
   }, [includeOnboarding]);
 
   useEffect(() => { fetchProjects(); }, [fetchProjects]);
+  useEffect(() => () => { ++generation.current; taskRequests.current.forEach(controller => controller.abort()); }, []);
+
+  async function loadTasks(id: string) {
+    if (taskRequests.current.has(id)) return;
+    const controller = new AbortController(), version = generation.current;
+    taskRequests.current.set(id, controller); setTaskLoading(previous => ({ ...previous, [id]: true }));
+    try {
+      const response = await fetch(`/api/projects/${encodeURIComponent(id)}`, { signal: controller.signal, cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível carregar as tarefas.");
+      if (!Array.isArray(data.tasks) || !Number.isSafeInteger(data.taskOrderVersion)) throw new Error("Não foi possível carregar as tarefas. Tente novamente.");
+      if (controller.signal.aborted || version !== generation.current) return;
+      setProjects(previous => previous.map(project => project.id === id ? { ...project, tasks: data.tasks, taskOrderVersion: data.taskOrderVersion, tasksLoaded: true } : project));
+    } catch (failure) {
+      if (!controller.signal.aborted && version === generation.current) setTaskErrors(previous => ({ ...previous, [id]: (failure as Error).message }));
+    } finally {
+      if (taskRequests.current.get(id) === controller) { taskRequests.current.delete(id); setTaskLoading(previous => ({ ...previous, [id]: false })); }
+    }
+  }
+  useEffect(() => {
+    if (loading) return;
+    projects.forEach(project => { if (expanded[project.id] && project.tasksLoaded === false && !taskLoading[project.id] && !taskErrors[project.id]) void loadTasks(project.id); });
+  }, [projects, expanded, loading, taskLoading, taskErrors]);
 
   useEffect(() => {
     lookupJson("/api/users").then(setUsers);
@@ -191,6 +225,7 @@ export default function ProjetosPage() {
         </div>
       </div>
 
+      {error && !showForm && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><p>{error}</p><button type="button" className="rounded underline focus-visible:ring-2 focus-visible:ring-accent" onClick={() => void fetchProjects()}>Tentar novamente</button></div>}
       {loading ? (
         <div className="flex items-center justify-center py-24"><Loader2 size={28} className="animate-spin text-accent" /></div>
       ) : sorted.length === 0 ? (
@@ -206,7 +241,7 @@ export default function ProjetosPage() {
         <div className="space-y-3">
           {sorted.map((p) => {
             const open = !!expanded[p.id];
-            const { done, total, pct } = projectProgress(p.tasks);
+            const { done, total, pct } = projectTaskProgress(p);
             const color = p.color ?? PROJECT_COLORS[0];
             const status = projectStatusInfo(p.status);
             return (
@@ -250,7 +285,9 @@ export default function ProjetosPage() {
 
                 {open && (
                   <div className="border-t border-gray-100">
-                    {p.tasks.length === 0 ? (
+                    {p.tasksLoaded === false ? <div className="flex items-center gap-2 px-4 py-4 text-sm text-gray-600">
+                      {taskErrors[p.id] ? <><p role="alert">{taskErrors[p.id]}</p><button type="button" className="rounded underline focus-visible:ring-2 focus-visible:ring-accent" onClick={() => { setTaskErrors(previous => ({ ...previous, [p.id]: "" })); void loadTasks(p.id); }}>Tentar novamente</button></> : <p role="status">Carregando tarefas…</p>}
+                    </div> : p.tasks.length === 0 ? (
                       <div className="flex items-center justify-between px-4 py-4 text-xs text-gray-400">
                         Nenhuma tarefa neste projeto ainda.
                         <button onClick={() => setNewTaskFor(p)} className="font-medium text-accent hover:text-accent-dark">Adicionar tarefa</button>
