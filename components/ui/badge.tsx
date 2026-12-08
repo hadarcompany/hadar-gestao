@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 interface BadgeProps {
   children: React.ReactNode;
   className?: string;
-  variant?: "default" | "success" | "warning" | "danger" | "info" | "purple";
+  variant?: "default" | "success" | "warning" | "danger" | "info" | "purple" | "approved";
 }
 
 const variants = {
@@ -13,6 +13,7 @@ const variants = {
   danger: "bg-red-500/20 text-red-600",
   info: "bg-blue-500/20 text-blue-600",
   purple: "bg-purple-500/20 text-purple-600",
+  approved: "bg-cyan-100 text-cyan-900",
 };
 
 export function Badge({ children, className, variant = "default" }: BadgeProps) {

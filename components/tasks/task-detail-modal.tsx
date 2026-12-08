@@ -363,7 +363,7 @@ function TaskDetailContent({ open, onClose, task, onUpdated, onTaskChanged, onAt
 
   const statusOpt = STATUS_OPTIONS.find((s) => s.value === task.status);
   const taskArea = task.area ? areaById.get(task.area) : undefined;
-  const statusVariant = ({ PENDING: "default", IN_PROGRESS: "info", IN_REVIEW: "purple", APPROVED: "info", COMPLETED: "success", CANCELLED: "danger" } as const)[task.status] || "default";
+  const statusVariant = ({ PENDING: "default", IN_PROGRESS: "info", IN_REVIEW: "purple", APPROVED: "approved", COMPLETED: "success", CANCELLED: "danger" } as const)[task.status] || "default";
 
   return (
     <>
