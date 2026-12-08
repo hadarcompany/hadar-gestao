@@ -22,6 +22,8 @@ export interface ProjectData {
   createdAt: string;
   tasks: TaskData[];
   taskOrderVersion?: number;
+  tasksLoaded?: boolean;
+  taskSummary?: { allCount: number; total: number; done: number; overdue: number };
 }
 
 export function projectStatusInfo(status: string) {
@@ -33,4 +35,12 @@ export function projectProgress(tasks: { status: string }[]) {
   const counted = tasks.filter((t) => t.status !== "CANCELLED");
   const done = counted.filter((t) => t.status === "COMPLETED").length;
   return { done, total: counted.length, pct: counted.length ? Math.round((done / counted.length) * 100) : 0 };
+}
+
+export function projectTaskProgress(project: ProjectData) {
+  if (project.tasksLoaded === false && project.taskSummary) {
+    const { done, total } = project.taskSummary;
+    return { done, total, pct: total ? Math.round(done / total * 100) : 0 };
+  }
+  return projectProgress(project.tasks);
 }

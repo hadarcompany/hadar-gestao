@@ -167,7 +167,7 @@ test("login recusado pelo Auth não consulta hash legado nem redefine senha", as
 test("cargo e permissões vêm do banco e não dos metadados antigos", async () => {
   const make = (dbUser: unknown) => loadModule("lib/supabase/get-server-auth.ts", {
     "./server": { createSupabaseServerClient: async () => ({ auth: { getUser: async () => ({ data: { user: { email: "member@example.test", app_metadata: { role: "ADMIN", permissions: { financeiro: "edit" } } } }, error: null }) } }) },
-    "@/lib/prisma": { prisma: { user: { findFirst: async () => dbUser } } },
+    "@/lib/prisma": { prisma: { $queryRaw: async () => dbUser ? [dbUser] : [] } },
   });
   assert.equal(await make(null).getServerAuth(), null);
   const auth = await make({ ...member, permissions: null }).getServerAuth();

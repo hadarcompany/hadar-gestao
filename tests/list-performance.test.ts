@@ -57,8 +57,9 @@ test("active task scope excludes history in SQL without weakening ownership or f
 
 test("profile reuses the verified current account without a second database lookup",async()=>{
  const db={user:{findUnique:()=>{throw Error('redundant read')}}};
- const route=load('app/api/users/me/route.ts',admin,db);
- const r=await route.GET(request('/api/users/me'));assert.equal(r.status,200);assert.deepEqual(await r.json(),admin);
+ const profile={...admin,image:'/api/users/admin/avatar?v=123'};
+ const route=load('app/api/users/me/route.ts',profile,db,()=>{throw Error('redundant avatar lookup');});
+ const r=await route.GET(request('/api/users/me'));assert.equal(r.status,200);assert.deepEqual(await r.json(),profile);
  assert.equal((await load('app/api/users/me/route.ts',null,db).GET(request('/api/users/me'))).status,401);
 });
 
