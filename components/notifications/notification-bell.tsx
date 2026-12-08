@@ -1,4 +1,6 @@
 "use client";
+import { useBrand } from "@/contexts/brand-context";
+import { productBrand } from "@/lib/product-brand";
 
 import { lookupJson } from "@/lib/lookup-client";
 
@@ -46,6 +48,7 @@ function TypeIcon({ type }: { type: string }) {
 }
 
 export function NotificationBell() {
+  const brand = useBrand(), product = productBrand(brand);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unread, setUnread] = useState(0);
@@ -150,7 +153,7 @@ export function NotificationBell() {
       localStorage.setItem("hadar-desktop-alerts", "enabled");
       setAlertsEnabled(true);
       playSound();
-      new window.Notification("Alertas da Hadar ativados", { body: "Pagamentos, cobranças vencidas e tarefas atrasadas aparecerão aqui." });
+      new window.Notification(brand === "hadar" ? "Alertas da Navy ativados" : "Alertas da Hadar ativados", { body: "Pagamentos, cobranças vencidas e tarefas atrasadas aparecerão aqui." });
     }
   }
 

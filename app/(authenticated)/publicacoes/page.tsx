@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Calendar,
@@ -538,9 +539,9 @@ export default function PublicationsPage() {
               </p>
             )}
             {loading && (
-              <p role="status" className={s.help}>
+              <BrandLoading label="Carregando publicações…"><p role="status" className={s.help}>
                 Atualizando calendário…
-              </p>
+              </p></BrandLoading>
             )}
             <div className={s.calendarScroll}>
               <div className={s.fullCalendar}>

@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { InlineField } from "@/components/ui/inline-cell";
 import { apiJson } from "@/components/workflows/controls";
@@ -470,9 +471,9 @@ export default function ServicosPage() {
 
       {/* List */}
       {loading ? (
-        <div className="flex items-center justify-center py-20">
+        <BrandLoading label="Carregando serviços…"><div className="flex items-center justify-center py-20">
           <Loader2 size={24} className="animate-spin text-accent-dark" />
-        </div>
+        </div></BrandLoading>
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-gray-400 text-sm">
           Nenhum servico {activeTab === "RECURRING" ? "recorrente" : "avulso"} cadastrado.

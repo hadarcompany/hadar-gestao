@@ -15,3 +15,14 @@ Success means new Monday rows import once, existing tasks remain intact, a clien
 Personal tasks are grouped by deadline in collapsible sections: overdue, today, the rest of this Monday–Sunday week, next week, later, and no deadline. Each pending task belongs to one section only. Completed tasks keep their existing organization by client. Client filtering, sorting, task actions, notifications and permissions remain available.
 
 Show a readable category above each task title and in its details, including original Monday categories such as Criação, Demanda dos clientes and Adm. financeiro. Preserve the original template type and import metadata. Allow the category to be selected during creation and editing. The reference screenshots pin this grouping behavior; each instance keeps its established visual identity.
+
+
+## Navy App — Hadar instance only (8 December 2026)
+
+The confirmed product name is **Navy App**, using the user's authoritative brandbook and SVG assets from `Desktop/Navy app/Brand`. This replaces the Hadar product identity only. Insider keeps its current logo, blue palette and existing screens; no Insider deployment is authorized in this branding release. The existing instance identifier remains `hadar` to preserve integration and data isolation.
+
+Use the official sailboat mark and monoline wordmark, violet #6C3CF5, night #1B1040, abyss #0E0820, lilac #A98BFF, mist #EEE8FF and paper #F7F5FB. The sidebar is dark and the working canvas has both light and dark modes. Outfit is for headings, Inter for operational text. Theme selection is stored per browser in `navy-theme`, initially following the system; it is not a security or account setting.
+
+The user explicitly requested full-screen Navy logo loading with gentle animation for visible page/list loading. It respects reduced motion, announces the loading state and never invents progress percentages or delays completion. Background polling stays unobtrusive.
+
+Names shown in login, navigation, metadata, assistant and related product copy use Navy. HADAR MARKETING COMPANY LTDA remains the legal operator; CNPJ, contact addresses, domains, OAuth registration, permissions, integrations and existing business records are not renamed. The privacy text identifies Navy as formerly Hadar Gestão so existing Meta connections remain recognizable.

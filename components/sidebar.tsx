@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useBrand } from "@/contexts/brand-context";
 import { TeamUnreadBadge } from "@/components/team-unread-badge";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
@@ -106,6 +107,7 @@ const DEFAULT_PERMISSIONS: Record<string, string> = {
 
 export function Sidebar() {
   const pathname = usePathname();
+  const brand = useBrand();
   const { user, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -149,16 +151,17 @@ export function Sidebar() {
     <button className="social-mobile-menu" aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}>Menu</button>
     <aside data-mobile-open={mobileOpen}
       className={cn(
-        "fixed left-0 top-0 h-screen bg-sidebar border-r border-gray-200 flex flex-col transition-all duration-300 z-50",
+        "app-sidebar fixed left-0 top-0 h-screen bg-sidebar border-r border-gray-200 flex flex-col transition-all duration-300 z-50",
         collapsed ? "w-16" : "w-60"
       )}
     >
       {/* Logo */}
-      <div className="h-16 flex items-center justify-between px-4 border-b border-gray-200">
-        {!collapsed && <Logo width={110} height={33} className="text-accent-dark" />}
+      <div className="app-sidebar-head h-16 flex items-center justify-between px-4 border-b border-gray-200">
+        {!collapsed && <Logo width={brand === "hadar" ? 148 : 110} height={brand === "hadar" ? 36 : 33} inverse className="text-accent-dark" />}
         <button
+          aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
           onClick={() => setCollapsed(!collapsed)}
-          className="p-1.5 rounded-md hover:bg-sidebar-hover text-gray-500 hover:text-gray-600 transition-colors"
+          className="app-sidebar-utility p-1.5 rounded-md hover:bg-sidebar-hover text-gray-500 hover:text-gray-600 transition-colors"
         >
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>
@@ -175,7 +178,7 @@ export function Sidebar() {
                 <button
                   onClick={() => toggleCategory(cat.id)}
                   className={cn(
-                    "w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide transition-colors",
+                    "app-sidebar-category w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide transition-colors",
                     isCatActive ? "text-accent-dark" : "text-gray-400 hover:text-gray-600"
                   )}
                 >
@@ -191,9 +194,10 @@ export function Sidebar() {
                       <Link
                         key={item.href}
                         href={item.href}
+                        aria-current={isActive ? "page" : undefined}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
-                          "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-150",
+                          "app-sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-150",
                           isActive ? "bg-sidebar-active text-accent-dark font-medium" : "text-gray-500 hover:text-gray-900 hover:bg-sidebar-hover"
                         )}
                         title={collapsed ? item.label : undefined}
@@ -214,8 +218,9 @@ export function Sidebar() {
         <div className="pt-2">
           <Link
             href="/configuracoes"
+            aria-current={isConfigActive ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-150",
+              "app-sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-150",
               isConfigActive ? "bg-sidebar-active text-accent-dark font-medium" : "text-gray-500 hover:text-gray-900 hover:bg-sidebar-hover"
             )}
             title={collapsed ? "Configurações" : undefined}
@@ -227,17 +232,17 @@ export function Sidebar() {
       </nav>
 
       {/* User section */}
-      <div className="border-t border-gray-200 p-3">
+      <div className="app-sidebar-footer border-t border-gray-200 p-3">
         <div className="flex items-center gap-3">
           <Avatar name={user?.name} image={user?.image} size={32} className="text-xs" />
           {!collapsed && (
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-700 truncate">{user?.name}</p>
-              <p className="text-xs text-gray-400 truncate">{user?.role === "ADMIN" ? "Admin" : "Membro"}</p>
+              <p className="app-sidebar-name text-sm font-medium text-gray-700 truncate">{user?.name}</p>
+              <p className="app-sidebar-role text-xs text-gray-400 truncate">{user?.role === "ADMIN" ? "Admin" : "Membro"}</p>
             </div>
           )}
           {!collapsed && (
-            <button onClick={signOut} className="p-1.5 rounded-md hover:bg-sidebar-hover text-gray-400 hover:text-red-600 transition-colors" title="Sair">
+            <button onClick={signOut} className="app-sidebar-utility p-1.5 rounded-md hover:bg-sidebar-hover text-gray-400 hover:text-red-600 transition-colors" title="Sair">
               <LogOut size={16} />
             </button>
           )}

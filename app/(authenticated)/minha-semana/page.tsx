@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/auth-context";
@@ -279,7 +280,7 @@ export default function MinhaSemanaPage() {
               Reflexões da Semana {!isCurrentWeek && `(${weekLabel})`}
             </h3>
             {loading ? (
-              <p className="text-sm text-gray-400">Carregando...</p>
+              <BrandLoading label="Carregando sua semana…"><p className="text-sm text-gray-400">Carregando...</p></BrandLoading>
             ) : reviews.length === 0 ? (
               <p className="text-sm text-gray-400">
                 Nenhuma reflexão enviada nesta semana ainda.

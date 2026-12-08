@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { lookupJson } from "@/lib/lookup-client";
 
@@ -167,7 +168,7 @@ export default function PipelinePage() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-24"><Loader2 size={28} className="animate-spin text-accent" /></div>
+        <BrandLoading label="Carregando oportunidades…"><div className="flex items-center justify-center py-24"><Loader2 size={28} className="animate-spin text-accent" /></div></BrandLoading>
       ) : (
         <div className="flex gap-3 overflow-x-auto pb-4">
           {LEAD_STAGES.map((stage) => {

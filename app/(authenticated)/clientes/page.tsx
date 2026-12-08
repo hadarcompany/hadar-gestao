@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { InlineField } from "@/components/ui/inline-cell";
 import { apiJson } from "@/components/workflows/controls";
@@ -375,9 +376,9 @@ export default function ClientesPage() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-32">
+        <BrandLoading label="Carregando clientes…"><div className="flex items-center justify-center py-32">
           <Loader2 size={32} className="animate-spin text-accent" />
-        </div>
+        </div></BrandLoading>
       ) : clients.length === 0 ? (
         <div className="text-center py-20 bg-white border border-gray-200 border-dashed rounded-xl">
           <p className="text-sm text-gray-400">Nenhum cliente cadastrado ainda.</p>

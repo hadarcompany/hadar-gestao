@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/page-header";
@@ -178,9 +179,9 @@ export default function MetasPage() {
 
       {/* Goals grid */}
       {loading ? (
-        <div className="flex items-center justify-center py-16">
+        <BrandLoading label="Carregando metas…"><div className="flex items-center justify-center py-16">
           <Loader2 size={24} className="animate-spin text-accent-dark" />
-        </div>
+        </div></BrandLoading>
       ) : goals.length === 0 ? (
         <div className="text-center py-16">
           <Target size={40} className="text-gray-400 mx-auto mb-3" />
