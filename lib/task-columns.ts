@@ -17,7 +17,8 @@ export function taskTableWidths(columns: TaskColumnKey[], showClient = true, sho
   const widths: Record<TaskColumnKey, number> = { status: 176, priority: 88, labels: 200, client: 160, assignee: 160, dueDate: 96, publishDate: 96 };
   function minimum(client: boolean, labels: boolean) {
     const visible = columns.filter(key => (key !== "client" || client && showClient) && (key !== "labels" || labels && showLabels));
-    return `${24 + 17 + 320 + 220 + (reorderable ? 36 : 0) + visible.reduce((total, key) => total + widths[key], 0) + 12 * (visible.length + 2)}px`;
+    const minimumWidth = 24 + 17 + 320 + 220 + (reorderable ? 36 : 0) + visible.reduce((total, key) => total + widths[key], 0) + 12 * (visible.length + 2);
+    return visible.includes("status") ? `calc(${minimumWidth}px + var(--task-status-extra, 0px))` : `${minimumWidth}px`;
   }
   return { "--task-min": minimum(false, false), "--task-min-sm": minimum(true, false), "--task-min-lg": minimum(true, true) } as import("react").CSSProperties;
 }

@@ -362,10 +362,11 @@ export default function MeuTrabalhoPage() {
       {area === "tasks" ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="work-filter-tabs flex items-center gap-1.5 flex-wrap">
               {TABS.map((t) => (
                 <button
                   key={t.key}
+                  aria-pressed={tab === t.key}
                   onClick={() => setTab(t.key)}
                   className={cn(
                     "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border",

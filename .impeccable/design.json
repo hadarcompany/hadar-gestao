@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T20:59:51.048649+00:00",
+  "generatedAt": "2026-12-08T21:25:10.730459+00:00",
   "title": "Design System: Navy App",
   "extensions": {
     "colorMeta": {
@@ -333,16 +333,80 @@
           "oklch(84% 0.09729 294.01)",
           "oklch(95% 0.09729 294.01)"
         ]
+      },
+      "coral-light": {
+        "role": "semantic",
+        "displayName": "Coral Light",
+        "canonical": "#C9243A",
+        "tonalRamp": [
+          "oklch(15% 0.19760 20.78)",
+          "oklch(26% 0.19760 20.78)",
+          "oklch(38% 0.19760 20.78)",
+          "oklch(49% 0.19760 20.78)",
+          "oklch(61% 0.19760 20.78)",
+          "oklch(72% 0.19760 20.78)",
+          "oklch(84% 0.19760 20.78)",
+          "oklch(95% 0.19760 20.78)"
+        ]
+      },
+      "coral-dark": {
+        "role": "semantic",
+        "displayName": "Coral Dark",
+        "canonical": "#FF9CAC",
+        "tonalRamp": [
+          "oklch(15% 0.11919 9.67)",
+          "oklch(26% 0.11919 9.67)",
+          "oklch(38% 0.11919 9.67)",
+          "oklch(49% 0.11919 9.67)",
+          "oklch(61% 0.11919 9.67)",
+          "oklch(72% 0.11919 9.67)",
+          "oklch(84% 0.11919 9.67)",
+          "oklch(95% 0.11919 9.67)"
+        ]
+      },
+      "mint-light": {
+        "role": "semantic",
+        "displayName": "Mint Light",
+        "canonical": "#127A58",
+        "tonalRamp": [
+          "oklch(15% 0.10396 164.57)",
+          "oklch(26% 0.10396 164.57)",
+          "oklch(38% 0.10396 164.57)",
+          "oklch(49% 0.10396 164.57)",
+          "oklch(61% 0.10396 164.57)",
+          "oklch(72% 0.10396 164.57)",
+          "oklch(84% 0.10396 164.57)",
+          "oklch(95% 0.10396 164.57)"
+        ]
+      },
+      "mint-dark": {
+        "role": "semantic",
+        "displayName": "Mint Dark",
+        "canonical": "#71E0B8",
+        "tonalRamp": [
+          "oklch(15% 0.11819 167.59)",
+          "oklch(26% 0.11819 167.59)",
+          "oklch(38% 0.11819 167.59)",
+          "oklch(49% 0.11819 167.59)",
+          "oklch(61% 0.11819 167.59)",
+          "oklch(72% 0.11819 167.59)",
+          "oklch(84% 0.11819 167.59)",
+          "oklch(95% 0.11819 167.59)"
+        ]
       }
     },
     "typographyMeta": {
       "headline": {
         "displayName": "Título principal",
-        "purpose": "Login e h1 de publicações; ver exceções responsivas no DESIGN.md."
+        "purpose": "Títulos do conteúdo autenticado; tamanhos locais e responsivos permanecem descritos no DESIGN.md."
       },
       "body": {
         "displayName": "Texto operacional",
         "purpose": "Inter para listas, tabelas e formulários."
+      },
+      "section": {
+        "displayName": "Seção do dashboard",
+        "purpose": "Operação, Financeiro e Comercial."
       }
     },
     "shadows": [
@@ -355,6 +419,11 @@
         "name": "mobile-navigation",
         "value": "12px 0 40px #0002",
         "purpose": "Menu aberto nos shells social e financeiro em celular."
+      },
+      {
+        "name": "assistant-overlay",
+        "value": "0 8px 24px -12px rgb(14 8 32 / .45)",
+        "purpose": "Launcher flutuante; separação da área de dados."
       }
     ],
     "motion": [
@@ -377,6 +446,11 @@
         "name": "sidebar-collapse",
         "value": "300ms",
         "purpose": "Recolhimento da sidebar existente."
+      },
+      {
+        "name": "dashboard-action",
+        "value": "background .15s",
+        "purpose": "Hover das ações primária e secundária do dashboard."
       }
     ],
     "breakpoints": [
@@ -399,24 +473,36 @@
       {
         "name": "social-workspace",
         "value": "max-width: 1200px"
+      },
+      {
+        "name": "dashboard-single-workspace",
+        "value": "max-width: 1100px"
+      },
+      {
+        "name": "dashboard-delivery-wide",
+        "value": "min-width: 1500px"
+      },
+      {
+        "name": "commercial-six-columns",
+        "value": "min-width: 1700px"
       }
     ]
   },
   "components": [
     {
-      "name": "Botão primário — publicações",
+      "name": "Ação primária — dashboard",
       "kind": "button",
-      "description": "Ação principal existente no módulo de publicações.",
-      "html": "<button type=\"button\" class=\"ds-primary\">Nova publicação</button>",
-      "css": ".ds-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:6px 12px;border:1px solid var(--social-control,#CFC6E2);border-radius:8px;background:var(--social-surface,#fff);color:var(--social-ink,#1B1040);font-size:13px;line-height:1.5;white-space:nowrap;font-family:Inter,sans-serif;background:var(--social-primary,#6C3CF5);color:#fff;border-color:var(--social-primary,#6C3CF5);}.ds-primary:hover{border-color:var(--social-primary,#6C3CF5);}.ds-primary:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}.ds-primary:disabled{background:var(--social-well,#F7F5FB);color:var(--social-muted,#5B5378);border-color:var(--social-control,#CFC6E2);cursor:not-allowed;}@media(max-width:600px){.ds-primary{min-height:44px;}}",
+      "description": "Ação Meu trabalho no dashboard Hadar, com raio de controle e foco por tema.",
+      "html": "<a class=\"ds-primary\" href=\"#meu-trabalho\">Meu trabalho</a>",
+      "css": ".ds-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 15px;border-radius:var(--navy-radius-control,12px);font-size:13px;font-weight:500;white-space:nowrap;transition:background .15s;font-family:Inter,sans-serif;background:#6C3CF5;color:#fff;text-decoration:none;}.ds-primary:hover{background:#5A2BE0;}.ds-primary:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}",
       "refersTo": "button-primary"
     },
     {
-      "name": "Botão secundário — publicações",
+      "name": "Ação secundária — dashboard",
       "kind": "button",
-      "description": "Controle de superfície com borda e foco do tema.",
-      "html": "<button type=\"button\" class=\"ds-secondary\">Cancelar</button>",
-      "css": ".ds-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:6px 12px;border:1px solid var(--social-control,#CFC6E2);border-radius:8px;background:var(--social-surface,#fff);color:var(--social-ink,#1B1040);font-size:13px;line-height:1.5;white-space:nowrap;font-family:Inter,sans-serif;}.ds-secondary:hover{border-color:var(--social-control-hover,#7A6A9E);}.ds-secondary:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}.ds-secondary:disabled{background:var(--social-well,#F7F5FB);color:var(--social-muted,#5B5378);cursor:not-allowed;}@media(max-width:600px){.ds-secondary{min-height:44px;}}",
+      "description": "Sincronização existente com superfície, hover e estado de espera.",
+      "html": "<button type=\"button\" class=\"ds-secondary\">Sincronizar Asaas</button>",
+      "css": ".ds-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 15px;border-radius:var(--navy-radius-control,12px);font-size:13px;font-weight:500;white-space:nowrap;transition:background .15s;font-family:Inter,sans-serif;border:1px solid var(--social-edge,#E4DEF5);color:var(--foreground,#1B1040);background:var(--social-surface,#fff);}.ds-secondary:hover{background:var(--social-well,#F7F5FB);}.ds-secondary:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}.ds-secondary:disabled{opacity:.6;cursor:wait;}",
       "refersTo": "button-secondary"
     },
     {
@@ -430,33 +516,33 @@
     {
       "name": "Navegação lateral — item atual",
       "kind": "nav",
-      "description": "Estado selecionado na navegação Noite; ícone inline, sem dependência de pacote.",
+      "description": "Item atual com altura mínima de 42px e raio de 12px na navegação Noite.",
       "html": "<nav class=\"ds-sidebar\" aria-label=\"Principal\"><a class=\"ds-nav\" href=\"#dashboard\" aria-current=\"page\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Dashboard</span></a></nav>",
-      "css": ".ds-sidebar{padding:12px 8px;background:var(--sidebar-background,#1B1040);font-family:Inter,sans-serif;}.ds-nav{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:8px;font-size:14px;line-height:20px;text-decoration:none;color:#CFC6F2;transition:all 150ms;}.ds-nav:hover{background:var(--sidebar-hover,#2C1D63);color:#fff;}.ds-nav[aria-current=\"page\"]{background:rgb(var(--brand-accent,108 60 245));color:#fff;font-weight:500;}.ds-nav:focus-visible{outline:auto;}",
+      "css": ".ds-sidebar{padding:12px;background:var(--sidebar-background,#1B1040);font-family:Inter,sans-serif;}.ds-nav{display:flex;align-items:center;gap:10px;min-height:42px;padding:10px 12px;border-radius:var(--navy-radius-control,12px);font-weight:400;font-size:14px;line-height:20px;text-decoration:none;color:#CFC6F2;transition:all 150ms;}.ds-nav:hover{background:var(--sidebar-hover,#2C1D63);color:#fff;}.ds-nav[aria-current=\"page\"]{background:rgb(var(--brand-accent,108 60 245));color:#fff;font-weight:500;}.ds-nav:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}",
       "refersTo": "nav-active"
     },
     {
-      "name": "Painel — publicações",
+      "name": "Painel — dashboard",
       "kind": "card",
-      "description": "Contêiner plano usado em contas, calendário e fila.",
-      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Publicações</h2><p class=\"ds-card-text\">Acompanhe as publicações da agência.</p></section>",
-      "css": ".ds-card{background:var(--social-surface,#fff);color:var(--social-ink,#1B1040);border:1px solid var(--social-edge,#E4DEF5);border-radius:12px;padding:20px;font-family:Inter,sans-serif;}.ds-card-title{font-family:var(--font-brand-heading,Outfit),Inter,sans-serif;font-size:16px;font-weight:600;line-height:24px;margin:0;}.ds-card-text{font-size:14px;line-height:1.5;color:var(--social-muted,#5B5378);margin:4px 0 0;}@media(max-width:600px){.ds-card{padding:14px;}}",
-      "refersTo": "card-social"
+      "description": "Grupo de entregas com borda tonal, raio de painel e cabeçalho próprio.",
+      "html": "<section class=\"ds-panel\"><header class=\"ds-panel-heading\"><div><h3>Entregas no período</h3><p>Selecione uma tarefa para ver todos os detalhes.</p></div><a href=\"#tarefas\" class=\"ds-panel-link\">Ver todas</a></header></section>",
+      "css": ".ds-panel{background:var(--social-surface,#fff);color:var(--foreground,#1B1040);border:1px solid var(--social-edge,#E4DEF5);border-radius:var(--navy-radius-panel,18px);overflow:hidden;min-width:0;font-family:Inter,sans-serif;}.ds-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 24px;}.ds-panel-heading h3{font-family:var(--font-brand-heading,Outfit),Inter,sans-serif;font-size:17px;font-weight:500;line-height:1.25;letter-spacing:-.015em;margin:0;}.ds-panel-heading p{margin:5px 0 0;font-size:13px;color:rgb(var(--gray-600,91 83 120));line-height:1.5;}.ds-panel-link{display:inline-flex;align-items:center;gap:7px;color:var(--social-accent-ink,#5A2BE0);font-size:13px;font-weight:500;white-space:nowrap;text-decoration:none;}.ds-panel-link:hover{text-decoration:underline;text-underline-offset:4px;}.ds-panel-link:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}@media(max-width:767px){.ds-panel-heading{padding:20px;flex-wrap:wrap;gap:12px;}}",
+      "refersTo": "panel-dashboard"
     },
     {
-      "name": "Badge padrão",
+      "name": "Status de tarefa — Hadar",
       "kind": "chip",
-      "description": "Selo neutro da biblioteca existente; não interativo.",
-      "html": "<span class=\"ds-badge\">Aguardando</span>",
-      "css": ".ds-badge{display:inline;color:rgb(var(--gray-600,91 83 120));background:rgb(var(--gray-100,242 238 249));padding:2px 10px;border-radius:9999px;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;font-family:Inter,sans-serif;}",
-      "refersTo": "badge-default"
+      "description": "Seis estados reais com rótulo e ponto semântico de 6px. Amostra sem edição; o menu pertence ao StatusBadge.",
+      "html": "<span class=\"ds-status\" data-task-status=\"PENDING\">A Fazer</span> <span class=\"ds-status\" data-task-status=\"IN_PROGRESS\">Em Progresso</span> <span class=\"ds-status\" data-task-status=\"IN_REVIEW\">Aguardando Aprovação</span> <span class=\"ds-status\" data-task-status=\"APPROVED\">Aprovado</span> <span class=\"ds-status\" data-task-status=\"COMPLETED\">Concluída</span> <span class=\"ds-status\" data-task-status=\"CANCELLED\">Cancelada</span>",
+      "css": ".ds-status{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;font-size:12px;font-weight:500;line-height:1.25;white-space:nowrap;font-family:Inter,sans-serif;}.ds-status::before{content:\"\";width:6px;height:6px;flex-shrink:0;border-radius:50%;background:currentColor;}.ds-status[data-task-status=\"PENDING\"]{color:#5B5378;background:#EFEDF5;}:host-context(html[data-theme=\"dark\"]) .ds-status[data-task-status=\"PENDING\"]{color:#C7BED8;background:#302640;}.ds-status[data-task-status=\"IN_PROGRESS\"]{color:#5A2BE0;background:#EAE2FF;}:host-context(html[data-theme=\"dark\"]) .ds-status[data-task-status=\"IN_PROGRESS\"]{color:#CBB7FF;background:#2D1B53;}.ds-status[data-task-status=\"IN_REVIEW\"]{color:#895700;background:#FFF1D6;}:host-context(html[data-theme=\"dark\"]) .ds-status[data-task-status=\"IN_REVIEW\"]{color:#FFD27B;background:#3F2C12;}.ds-status[data-task-status=\"APPROVED\"]{color:#12617A;background:#E0F3FA;}:host-context(html[data-theme=\"dark\"]) .ds-status[data-task-status=\"APPROVED\"]{color:#82D8E9;background:#12343F;}.ds-status[data-task-status=\"COMPLETED\"]{color:#126044;background:#DDF8EE;}:host-context(html[data-theme=\"dark\"]) .ds-status[data-task-status=\"COMPLETED\"]{color:#71E0B8;background:#103C36;}.ds-status[data-task-status=\"CANCELLED\"]{color:#A91F33;background:#FFE4E8;}:host-context(html[data-theme=\"dark\"]) .ds-status[data-task-status=\"CANCELLED\"]{color:#FF9CAC;background:#431F35;}",
+      "refersTo": "task-status"
     },
     {
       "name": "Controle de tema",
       "kind": "button",
-      "description": "Amostra visual do estado escuro; persistência e alternância ficam no componente React.",
+      "description": "Amostra visual; claro é o padrão, escolha explícita navy-theme prevalece. Foco violeta no claro e lilás no escuro.",
       "html": "<button type=\"button\" class=\"ds-theme\" aria-label=\"Ativar modo claro\" title=\"Ativar modo claro\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42\"/></svg><span>Modo claro</span></button>",
-      "css": ".ds-theme{display:inline-flex;min-height:40px;align-items:center;gap:8px;border-radius:8px;border:1px solid rgb(var(--gray-300,207 198 226));background:var(--social-surface,#fff);color:rgb(var(--gray-700,64 51 95));padding:8px 12px;font-size:14px;line-height:20px;font-family:Inter,sans-serif;}.ds-theme:hover{background:rgb(var(--gray-50,251 250 254));}.ds-theme:focus-visible{outline:2px solid rgb(var(--brand-accent,108 60 245));outline-offset:2px;}.ds-theme:disabled{opacity:.5;}"
+      "css": ".ds-theme{display:inline-flex;min-height:40px;align-items:center;gap:8px;border-radius:8px;border:1px solid rgb(var(--gray-300,207 198 226));background:var(--social-surface,#fff);color:rgb(var(--gray-700,64 51 95));padding:8px 12px;font-size:14px;line-height:20px;font-family:Inter,sans-serif;}.ds-theme:hover{background:rgb(var(--gray-50,251 250 254));}.ds-theme:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}.ds-theme:disabled{opacity:.5;}"
     },
     {
       "name": "Carregamento Navy",
@@ -468,11 +554,12 @@
   ],
   "narrative": {
     "northStar": "Navegar a operação da agência",
-    "overview": "Navy App é a identidade aprovada para a instância `hadar`: uma carta náutica para acompanhar tarefas, clientes e financeiro. O veleiro oficial, o logotipo monolinha e o detalhe lilás dão reconhecimento à marca; a interface mantém a densidade operacional e a arquitetura existentes.\n\nA navegação escura ancora a tela. A área de trabalho alterna entre papel claro e abismo, com superfícies distintas, texto legível e violeta nas ações. O feixe de luz oficial aparece na apresentação do login; ele não substitui as superfícies de leitura das listas.",
+    "overview": "Navy App é a identidade aprovada para a instância `hadar`: uma carta náutica para acompanhar tarefas, clientes e financeiro. O veleiro oficial, o logotipo monolinha e o detalhe lilás dão reconhecimento à marca; a interface preserva a arquitetura e os fluxos existentes, aplicando a forma do manual aos controles, painéis, navegação e status.\n\nA navegação escura ancora a tela. A área de trabalho alterna entre papel claro e abismo, com superfícies distintas, texto legível e violeta nas ações. O claro é o padrão; uma escolha explícita salva de tema tem prioridade. O feixe de luz oficial aparece na apresentação do login; ele não substitui as superfícies de leitura das listas.",
     "keyCharacteristics": [
       "Veleiro e logotipo oficiais, sem redesenho tipográfico.",
       "Navegação escura e área de trabalho em dois temas.",
       "Outfit nos títulos; Inter na operação.",
+      "Controles arredondados, grupos amplos e status com ponto semântico.",
       "Violeta para ação e seleção; cores semânticas para estados.",
       "Carregamento visível com marca, sem progresso fictício."
     ],
@@ -484,13 +571,15 @@
       },
       {
         "name": "The Action Rule",
-        "body": "Usar violeta para ação e seleção. Preservar a distinção entre marca e estados de sucesso, alerta e erro; seus pares de contraste estão nos tokens semânticos de `app/globals.css`.",
+        "body": "Usar violeta para ação e seleção. Preservar a distinção entre marca e estados de sucesso, alerta e erro; seus pares de contraste estão nos tokens semânticos de `app/globals.css` e nos estados de tarefa de `app/navy-interface.css`.",
         "section": "colors"
       }
     ],
     "dos": [
       "**Do** usar Navy App como nome do produto da instância hadar e conservar o identificador técnico.",
       "**Do** aplicar tokens por tema e conferir texto, controles, seleção e foco nos dois modos.",
+      "**Do** iniciar em claro quando não houver preferência explícita e preservar a escolha salva em `navy-theme`.",
+      "**Do** usar os raios de controle, painel e modal conforme seu papel e manter rótulos junto aos pontos de status.",
       "**Do** usar o SVG oficial com a versão adequada ao fundo, proporção e respiro preservados.",
       "**Do** manter Inter em tabelas e formulários e Outfit nos títulos.",
       "**Do** respeitar movimento reduzido e concluir o carregamento quando os dados estiverem prontos."

@@ -196,10 +196,11 @@ export default function TarefasPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap max-w-full bg-white border border-gray-200 rounded-lg p-0.5">
+          <div className="task-view-tabs flex flex-wrap max-w-full bg-white border border-gray-200 rounded-lg p-0.5">
             {GROUP_OPTIONS.map((opt) => (
               <button
                 key={opt.key}
+                aria-pressed={groupBy === opt.key}
                 onClick={() => setGroupBy(opt.key)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
                   groupBy === opt.key ? "bg-accent text-white" : "text-gray-500 hover:text-gray-900 hover:bg-gray-100"

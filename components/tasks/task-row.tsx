@@ -162,7 +162,7 @@ export function TaskRow({
     <><div
       onClick={() => onOpenDetail(task)}
       style={taskTableWidths(visibleColumns, showClient, true, !!orderHandle)}
-      className="group relative flex min-w-[var(--task-min)] sm:min-w-[var(--task-min-sm)] lg:min-w-[var(--task-min-lg)] items-center gap-3 px-3 py-2 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors text-sm cursor-pointer"
+      className="task-row group relative flex min-w-[var(--task-min)] sm:min-w-[var(--task-min-sm)] lg:min-w-[var(--task-min-lg)] items-center gap-3 px-3 py-2 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors text-sm cursor-pointer"
     >
       {orderHandle}
       {/* concluir / reabrir */}

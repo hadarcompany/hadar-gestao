@@ -54,7 +54,7 @@ export function TaskListHeader({
   }
 
   return (
-    <div style={taskTableWidths(visibleColumns, showClient, showLabels, reorderable)} className="flex min-w-[var(--task-min)] sm:min-w-[var(--task-min-sm)] lg:min-w-[var(--task-min-lg)] items-center gap-3 px-3 py-2 bg-gray-50 border-b border-gray-200 text-[11px] font-semibold uppercase tracking-wide text-gray-500 select-none">
+    <div style={taskTableWidths(visibleColumns, showClient, showLabels, reorderable)} className="task-list-header flex min-w-[var(--task-min)] sm:min-w-[var(--task-min-sm)] lg:min-w-[var(--task-min-lg)] items-center gap-3 px-3 py-2 bg-gray-50 border-b border-gray-200 text-[11px] font-semibold uppercase tracking-wide text-gray-500 select-none">
       {reorderable && <span className="w-6 shrink-0" title="Arraste para reorganizar"><span className="sr-only">Ordem</span></span>}
       <span className="w-[17px] shrink-0" />
       {isVisible("status") && <Col k="status" label="Status" className="w-[176px] shrink-0" />}
