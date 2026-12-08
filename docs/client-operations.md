@@ -16,8 +16,12 @@ Editar uma célula salva somente aquele dado. Escolher um **Status** registra a
 conferência sem outro botão de confirmação. Opções: Conferido, Parado,
 Aguardando pagamento, Cliente novo, Aguardando material, Social media e Falha
 no pagamento. A primeira escolha preenche a data de hoje se ela estiver vazia;
-uma data já informada é preservada. **Data de conferência** abre o calendário
-na célula, com confirmação para salvar. Informar a primeira data também
+uma data já informada é preservada. O seletor exibe uma cor para cada status,
+tanto no valor selecionado quanto nas opções abertas. **Data de conferência**
+abre diretamente o calendário: escolher um dia salva a alteração, sem campo
+intermediário ou botão Salvar. Mês e ano podem ser escolhidos no cabeçalho;
+Hoje e Limpar data são ações diretas. As setas, Home/End e Page Up/Down permitem
+navegar entre os dias pelo teclado; Esc fecha sem alterar. Informar a primeira data também
 registra a conferência, usando Conferido se nenhum status tiver sido escolhido.
 Os controles de pendência, ciclo e edição da linha em formulário foram retirados
 dessa tela. O status e a data ficam salvos até o usuário alterá-los.

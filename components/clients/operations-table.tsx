@@ -10,6 +10,8 @@ import { Modal } from "@/components/ui/modal";
 import { DocumentsPanel } from "@/components/clients/documents-panel";
 import { apiJson, fieldClass, buttonClass, ErrorNotice, Field } from "@/components/workflows/controls";
 import { AD_CHANNELS, REVIEW_STATUSES, operationFields, operationReviewState, safeOperationLink, selectedChannels, type OperationFields } from "@/lib/client-operations";
+import { ReviewStatusPicker } from "@/components/clients/review-status-picker";
+import { InlineDateCalendar } from "@/components/ui/inline-date-calendar";
 import { formatDateBR } from "@/lib/dates";
 
 interface Operation {
@@ -34,7 +36,6 @@ interface ReviewHistory { id: string; cycle: string; checkedAt: string; checkedB
 const labels: Record<string, string> = { cartao: "Cartão", pix: "PIX", boleto: "Boleto", regular: "Em dia", pendente: "Pendente", vencido: "Vencido", otimo: "Ótimo", bom: "Bom", ruim: "Ruim" };
 const choices = (values: string[]) => [{ value: "", label: "Não informado" }, ...values.map(value => ({ value, label: labels[value] }))];
 const headings = ["Clientes", "Status", "Data de conferência", "Observação", "Canais", "Data de vencimento", "Créditos", "Situação Ads", "Situação Serv.", "ADS", "Temperatura dos Anúncios", "Temperatura do Cliente", "Último update", "Serviços Contratados", "MAPA MENTAL", "Arquivos", "Google Meu Negócio", "Histórico"];
-const reviewColors: Record<string, string> = {"conferido": "bg-blue-50 text-blue-900 border-blue-200", "parado": "bg-orange-50 text-orange-900 border-orange-200", "aguardando_pagamento": "bg-pink-50 text-pink-900 border-pink-200", "cliente_novo": "bg-purple-50 text-purple-900 border-purple-200", "aguardando_material": "bg-teal-50 text-teal-900 border-teal-200", "social_media": "bg-rose-50 text-rose-900 border-rose-200", "falha_pagamento": "bg-red-50 text-red-900 border-red-200"};
 const cellClass = "border-r border-gray-100 px-3 py-3 align-middle";
 const dateBR = (date: string) => new Date(date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
@@ -158,7 +159,6 @@ export function OperationsTable() {
         <thead className="text-xs text-gray-700"><tr>{headings.map((label, index) => <th key={label} scope="col" className={`sticky top-0 z-10 border-b border-r border-gray-200 bg-gray-50 px-3 py-3 font-semibold ${index === 0 ? "md:left-0 md:z-30 w-52 min-w-52" : index === 1 ? "w-56 min-w-56" : "min-w-36"}`}>{label}</th>)}</tr></thead>
         <tbody>{visible.map(row => {
           const f = operationFields(row.operations?.fields), review = operationReviewState(row.operations);
-          const status = REVIEW_STATUSES.find(item => item.value === review.reviewStatus);
           const operation = row.operations;
           return <tr key={row.id} className="group hover:bg-gray-50 [&>td]:border-b [&>th]:border-b [&>th]:border-gray-100 [&>td]:border-gray-100">
             <th scope="row" className={`${cellClass} md:sticky md:left-0 md:z-20 w-52 min-w-52 bg-white font-medium group-hover:bg-gray-50`}><InlineField label={`Nome do cliente — ${row.name}`} value={row.name} display={row.name} editable={editable && !busy} required maxLength={200} onSave={async name => {
@@ -166,11 +166,9 @@ export function OperationsTable() {
               ++revision.current; setRows(previous => previous.map(item => item.id === row.id ? { ...item, name: client.name } : item)); clearLookups();
             }} /></th>
             <td className={`${cellClass} w-56 min-w-56 bg-white group-hover:bg-gray-50`}>
-              {editable ? <select aria-label={`Status — ${row.name}`} value={review.reviewStatus} disabled={!!busy} onChange={e => void save(row, { reviewStatus: e.target.value }).catch(() => {})} className={`min-h-9 w-full rounded border px-2 py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 ${reviewColors[review.reviewStatus] || "border-gray-200 bg-gray-50 text-gray-700"}`}>
-                <option value="">Não informado</option>{REVIEW_STATUSES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select> : <span className={`inline-block rounded border px-2 py-1 text-sm font-medium ${reviewColors[review.reviewStatus] || "border-gray-200 bg-gray-50 text-gray-700"}`}>{status?.label || "—"}</span>}
+              <ReviewStatusPicker value={review.reviewStatus} clientName={row.name} editable={editable} disabled={!!busy} onSave={reviewStatus => save(row, { reviewStatus })} />
             </td>
-            <td className={`${cellClass} whitespace-nowrap tabular-nums`}><InlineField label={`Data de conferência — ${row.name}`} type="date" value={review.reviewDate} display={review.reviewDate ? formatDateBR(review.reviewDate) : "Selecionar data"} editable={editable && !busy} onSave={reviewDate => save(row, { reviewDate })} /></td>
+            <td className={`${cellClass} whitespace-nowrap tabular-nums`}><InlineDateCalendar label={`Data de conferência — ${row.name}`} value={review.reviewDate} editable={editable} disabled={!!busy} onSave={reviewDate => save(row, { reviewDate })} /></td>
             <td className={`${cellClass} w-64 max-w-64`} title={f.observation}><div className="line-clamp-3 break-words">{cell(row, "observation", "textarea", f.observation)}</div></td>
             <td className={`${cellClass} min-w-44`}><InlineCell label={`Canais — ${row.name}`} value={selectedChannels(f.channels)} display={<Channels value={f.channels} />} editable={editable && !busy} onSave={channels => save(row, { channels: channels.join(", ") })}>{(channels, change, saving) => <ChannelChoices value={channels} onChange={change} disabled={saving} />}</InlineCell></td>
             <td className={cellClass}>{cell(row, "creditDueDay", "number", f.creditDueDay ? `Dia ${f.creditDueDay}` : "—")}</td>
