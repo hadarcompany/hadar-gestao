@@ -18,7 +18,7 @@ html[data-brand="hadar"] .app-topbar { min-height: 76px; margin-bottom: 28px; ba
 .navy-app-content > div > h1, .navy-app-content > div > div > div > h1 { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.025em; }
 .navy-app-content > div > div > div > h1 + p { margin-top: 8px; font-size: 13px; color: rgb(var(--gray-600)); }
 .navy-app-content :is(section,div).rounded-xl.border { border-radius: var(--navy-radius-panel); }
-.navy-app-content :is(button,a).bg-accent:not(.rounded-full) { border-radius: var(--navy-radius-control); padding: 9px 14px; font-size: 13px; }
+.navy-app-content :is(button,a).bg-accent:is(.px-3,.px-4,.px-5):not(.rounded-full) { border-radius: var(--navy-radius-control); padding: 9px 14px; font-size: 13px; }
 .navy-app-content :is(input,select,textarea).rounded-lg { border-radius: 12px; }
 .navy-app-content table th { padding-block: 13px; font-weight: 500; font-size: 12px; color: rgb(var(--gray-600)); }
 .navy-app-content table td { padding-block: 15px; }
