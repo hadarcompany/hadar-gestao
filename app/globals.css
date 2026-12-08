@@ -8,6 +8,10 @@
   --brand-active: #fdece5;
   --background: #f5f5f4;
   --foreground: #1c1c1e;
+  --gray-50: 249 250 251; --gray-100: 243 244 246; --gray-200: 229 231 235;
+  --gray-300: 209 213 219; --gray-400: 156 163 175; --gray-500: 107 114 128;
+  --gray-600: 75 85 99; --gray-700: 55 65 81; --gray-800: 31 41 55;
+  --gray-900: 17 24 39; --gray-950: 3 7 18;
 }
 
 html[data-brand="insider"] {
@@ -135,3 +139,114 @@ body {
 /* Brand-specific chrome; semantic warning and status colors stay unchanged. */
 html[data-brand="insider"] [class*="shadow-[#FF5A00]"] { --tw-shadow-color: rgb(0 116 177 / 0.2); }
 html[data-brand="insider"] [fill="#F85021"] { fill: rgb(var(--brand-accent)); }
+
+/* Navy is the presentation of the Hadar instance. Insider retains its own tokens. */
+html[data-brand="hadar"] {
+  --brand-accent: 108 60 245; --brand-accent-dark: 90 43 224;
+  --brand-active: #6C3CF5; --background: #F7F5FB; --foreground: #1B1040;
+  --sidebar-background: #1B1040; --sidebar-hover: #2C1D63;
+  --gray-50: 251 250 254; --gray-100: 242 238 249; --gray-200: 228 222 245;
+  --gray-300: 207 198 226; --gray-400: 120 110 143; --gray-500: 108 98 132;
+  --gray-600: 91 83 120; --gray-700: 64 51 95; --gray-800: 44 29 82;
+  --gray-900: 27 16 64; --gray-950: 14 8 32;
+  accent-color: #6C3CF5;
+}
+html[data-brand="hadar"] :is(h1,h2,h3) { font-family: var(--font-brand-heading), Inter, sans-serif; }
+html[data-brand="hadar"] ::selection { background: #EEE8FF; color: #1B1040; }
+html[data-brand="hadar"] ::-webkit-scrollbar-thumb { background: #C1B4DE; }
+html[data-brand="hadar"] ::-webkit-scrollbar-thumb:hover { background: #8B75B6; }
+html[data-brand="hadar"] [class*="shadow-[#FF5A00]"] { --tw-shadow-color: rgb(108 60 245 / 0.18); }
+html[data-brand="hadar"] [fill="#F85021"] { fill: #6C3CF5; }
+html[data-brand="hadar"] .app-topbar { background: #F7F5FB; }
+html[data-brand="hadar"] .app-sidebar { color: #CFC6F2; border-color: #3A2A7A; }
+html[data-brand="hadar"] .app-sidebar :is(.app-sidebar-head,.app-sidebar-footer) { border-color: #3A2A7A; }
+html[data-brand="hadar"] .app-sidebar .app-sidebar-category { color: #B9B0D9; }
+html[data-brand="hadar"] .app-sidebar :is(.app-sidebar-link,.app-sidebar-utility) { color: #CFC6F2; }
+html[data-brand="hadar"] .app-sidebar :is(.app-sidebar-link,.app-sidebar-utility):hover { background: #2C1D63; color: #fff; }
+html[data-brand="hadar"] .app-sidebar .app-sidebar-link[aria-current="page"] { background: #6C3CF5; color: #fff; }
+html[data-brand="hadar"] .app-sidebar .app-sidebar-link svg { color: inherit; }
+html[data-brand="hadar"] .app-sidebar .app-sidebar-name { color: #fff; }
+html[data-brand="hadar"] .app-sidebar .app-sidebar-role { color: #CFC6F2; }
+html[data-brand="hadar"] .navy-login { display: grid; grid-template-columns: minmax(0,1fr) minmax(360px,1fr); }
+.navy-login-visual { display: none; }
+html[data-brand="hadar"] .navy-login-visual { display: flex; flex-direction: column; justify-content: space-between; gap: 48px; min-height: 100svh; padding: clamp(32px,5vw,80px); color: #fff; background: #0E0820 url('/brand/navy/kv-feixe.jpg') center/cover; }
+.navy-login-visual p { max-width: 22ch; font-family: var(--font-brand-heading),Inter,sans-serif; font-size: clamp(28px,3vw,42px); font-weight: 500; line-height: 1.2; }
+html[data-brand="hadar"] .navy-login-form { width: 100%; max-width: 420px; padding: 40px 24px; margin: auto; }
+html[data-brand="hadar"] .navy-login-form form { margin-top: 28px; }
+@media(max-width:767px) {
+  html[data-brand="hadar"] .navy-login { display: flex; padding: 24px 0; }
+  html[data-brand="hadar"] .navy-login-visual { display: none; }
+}
+
+.navy-logo-dark { display: none; }
+.navy-loading-screen { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; background: var(--background); color: var(--foreground); touch-action: none; overscroll-behavior: contain; }
+.navy-loading-logo { max-width: 75vw; animation: navy-float 2.4s ease-in-out infinite; }
+.navy-loading-logo img { width: 256px; max-width: 100%; height: auto; }
+.navy-loading-track { width: 120px; height: 3px; overflow: hidden; margin-top: 20px; border-radius: 3px; background: #E4DEF5; }
+.navy-loading-track span { display: block; width: 45%; height: 100%; background: #6C3CF5; animation: navy-progress 1.6s ease-in-out infinite; }
+@keyframes navy-float { 50% { transform: translateY(-5px); } }
+@keyframes navy-progress { from { transform: translateX(-120%); } to { transform: translateX(330%); } }
+@media(prefers-reduced-motion:reduce) { .navy-loading-logo,.navy-loading-track span { animation: none; } .navy-loading-track span { width: 100%; opacity: .65; } }
+
+html[data-brand="hadar"][data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0E0820; --foreground: #F6F2FF;
+  --gray-50: 24 16 44; --gray-100: 35 25 59; --gray-200: 58 44 85;
+  --gray-300: 84 67 111; --gray-400: 168 156 191; --gray-500: 180 169 201;
+  --gray-600: 199 190 216; --gray-700: 216 208 232; --gray-800: 232 225 246;
+  --gray-900: 246 242 255; --gray-950: 252 250 255;
+}
+html[data-brand="hadar"][data-theme="dark"] .navy-logo-light { display: none; }
+html[data-brand="hadar"][data-theme="dark"] .navy-logo-dark { display: block; }
+html[data-brand="hadar"][data-theme="dark"] .bg-white { background-color: #1B1330; }
+html[data-brand="hadar"][data-theme="dark"] :is(.bg-gray-800,.bg-gray-900,.bg-gray-950) { background-color: #1B1040; }
+html[data-brand="hadar"][data-theme="dark"] :is(.text-accent,.text-accent-dark,.text-accent-light) { color: #A98BFF; }
+html[data-brand="hadar"][data-theme="dark"] .hover\:text-accent-dark:hover { color: #C9B8FF; }
+html[data-brand="hadar"][data-theme="dark"] .app-topbar { background: #0E0820; }
+html[data-brand="hadar"][data-theme="dark"] .navy-loading-track { background: #3A2A7A; }
+html[data-brand="hadar"][data-theme="dark"] .navy-loading-track span { background: #A98BFF; }
+html[data-brand="hadar"] .app-sidebar .app-sidebar-link[aria-current="page"] svg { color: #fff; }
+html[data-brand="hadar"] .navy-legal main { color: var(--foreground); }
+html[data-brand="hadar"] .navy-legal header, html[data-brand="hadar"] .navy-legal footer { border-color: rgb(var(--gray-200)); }
+html[data-brand="hadar"] .navy-legal main > p:first-of-type { color: rgb(var(--gray-600)); }
+html[data-brand="hadar"] .navy-legal a:hover { color: rgb(var(--brand-accent-dark)); }
+html[data-brand="hadar"][data-theme="dark"] .navy-legal a:hover { color: #C9B8FF; }
+html[data-brand="hadar"][data-theme="dark"] :is([class~="bg-white/95"],[class~="bg-white/90"],[class~="bg-white/80"]) { background-color: rgb(27 19 48 / .95); }
+html[data-brand="hadar"][data-theme="dark"] :is(.bg-blue-50,.bg-blue-100,.bg-indigo-50,.bg-indigo-100) { background-color: #19294B; }
+html[data-brand="hadar"][data-theme="dark"] :is(.text-blue-500,.text-blue-600,.text-blue-700,.text-blue-800,.text-blue-900,.text-indigo-600,.text-indigo-700) { color: #9FC5FF; }
+html[data-brand="hadar"][data-theme="dark"] :is(.bg-emerald-50,.bg-emerald-100,.bg-green-50,.bg-green-100,.bg-teal-50,.bg-teal-100) { background-color: #103C36; }
+html[data-brand="hadar"][data-theme="dark"] :is(.text-emerald-500,.text-emerald-600,.text-emerald-700,.text-emerald-800,.text-emerald-900,.text-green-600,.text-green-700,.text-green-800,.text-teal-600,.text-teal-700) { color: #71E0B8; }
+html[data-brand="hadar"][data-theme="dark"] :is(.bg-amber-50,.bg-amber-100,.bg-yellow-50,.bg-yellow-100,.bg-orange-50,.bg-orange-100) { background-color: #3F2C12; }
+html[data-brand="hadar"][data-theme="dark"] :is(.text-amber-500,.text-amber-600,.text-amber-700,.text-amber-800,.text-amber-900,.text-yellow-600,.text-yellow-700,.text-orange-500,.text-orange-600,.text-orange-700) { color: #FFD27B; }
+html[data-brand="hadar"][data-theme="dark"] :is(.bg-red-50,.bg-red-100,.bg-rose-50,.bg-rose-100,.bg-pink-50,.bg-pink-100) { background-color: #431F35; }
+html[data-brand="hadar"][data-theme="dark"] :is(.text-red-500,.text-red-600,.text-red-700,.text-red-800,.text-rose-600,.text-rose-700,.text-pink-600,.text-pink-700) { color: #FF9CAC; }
+html[data-brand="hadar"][data-theme="dark"] :is(.bg-purple-50,.bg-purple-100,.bg-violet-50,.bg-violet-100) { background-color: #2D1B53; }
+html[data-brand="hadar"][data-theme="dark"] :is(.text-purple-500,.text-purple-600,.text-purple-700,.text-purple-800,.text-violet-500,.text-violet-600,.text-violet-700) { color: #CBB7FF; }
+html[data-brand="hadar"][data-theme="dark"] :is(.bg-cyan-50,.bg-cyan-100) { background-color: #12343F; }
+html[data-brand="hadar"][data-theme="dark"] :is(.text-cyan-600,.text-cyan-700,.text-cyan-800,.text-cyan-900) { color: #82D8E9; }
+html[data-brand="hadar"] {
+  --social-ink: #1B1040; --social-muted: #5B5378; --social-edge: #E4DEF5;
+  --social-control: #CFC6E2; --social-control-hover: #7A6A9E; --social-focus: #6C3CF5;
+  --social-primary: #6C3CF5; --social-accent-ink: #5A2BE0; --social-surface: #fff;
+  --social-well: #F7F5FB; --social-rule: #F2EEF9; --social-active: #EEE8FF; --social-selection: #EEE8FF;
+  --social-danger-bg: #FFE4E8; --social-danger-ink: #A91F33;
+  --social-success-bg: #DDF8EE; --social-success-ink: #126044;
+  --social-warning-bg: #FFF1D6; --social-warning-ink: #895700;
+}
+html[data-brand="hadar"][data-theme="dark"] {
+  --social-ink: #F6F2FF; --social-muted: #C7BED8; --social-edge: #3A2C55;
+  --social-control: #54436F; --social-control-hover: #A98BFF; --social-focus: #A98BFF;
+  --social-accent-ink: #C9B8FF; --social-surface: #1B1330; --social-well: #23193B;
+  --social-rule: #2C1D47; --social-active: #2D1B53; --social-selection: #3A2A7A;
+  --social-danger-bg: #431F35; --social-danger-ink: #FF9CAC;
+  --social-success-bg: #103C36; --social-success-ink: #71E0B8;
+  --social-warning-bg: #3F2C12; --social-warning-ink: #FFD27B;
+}
+.navy-mobile-product { display: none; }
+@media(max-width:767px) {
+  html[data-brand="hadar"] .navy-mobile-product { display: block; position: absolute; left: 96px; top: 50%; transform: translateY(-50%); }
+  html[data-brand="hadar"] .team-mobile-menu { color: var(--foreground); background: var(--social-surface); border-color: rgb(var(--gray-300)); }
+  html[data-brand="hadar"] .team-settings-shell .social-mobile-menu { display: none; }
+  html[data-brand="hadar"] .team-settings-shell[data-team-menu-open="true"] > button[aria-label^="Abrir assistente"] { visibility: hidden; }
+}
+@media(min-width:768px) { html[data-brand="hadar"] .team-settings-shell:has(> aside.w-16) > main { margin-left: 4rem; } }

@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -122,7 +123,7 @@ export default function MetaAdsPage() {
       {error && <div className="p-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl">{error}</div>}
       {!loading && accounts.length === 0 && <div className="bg-white border border-gray-200 rounded-2xl p-10 text-center"><Megaphone className="mx-auto text-gray-300 mb-3" size={34} /><h2 className="font-semibold text-gray-800">Conecte sua conta Meta</h2><p className="text-sm text-gray-400 mt-1">Cadastre as credenciais em Configurações e autorize as contas de anúncios.</p></div>}
 
-      {loading && <div className="py-20 flex justify-center"><Loader2 className="animate-spin text-accent" /></div>}
+      {loading && <BrandLoading label="Carregando anúncios…"><div className="py-20 flex justify-center"><Loader2 className="animate-spin text-accent" /></div></BrandLoading>}
       {!loading && data && <>
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
           {[

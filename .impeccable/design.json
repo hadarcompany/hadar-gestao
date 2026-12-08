@@ -1,0 +1,506 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T20:59:51.048649+00:00",
+  "title": "Design System: Navy App",
+  "extensions": {
+    "colorMeta": {
+      "violeta-navy": {
+        "role": "primary",
+        "displayName": "Violeta Navy",
+        "canonical": "#6C3CF5",
+        "tonalRamp": [
+          "oklch(15% 0.25365 286.01)",
+          "oklch(26% 0.25365 286.01)",
+          "oklch(38% 0.25365 286.01)",
+          "oklch(49% 0.25365 286.01)",
+          "oklch(61% 0.25365 286.01)",
+          "oklch(72% 0.25365 286.01)",
+          "oklch(84% 0.25365 286.01)",
+          "oklch(95% 0.25365 286.01)"
+        ]
+      },
+      "violeta-hover": {
+        "role": "primary",
+        "displayName": "Violeta Hover",
+        "canonical": "#5A2BE0",
+        "tonalRamp": [
+          "oklch(15% 0.24707 284.05)",
+          "oklch(26% 0.24707 284.05)",
+          "oklch(38% 0.24707 284.05)",
+          "oklch(49% 0.24707 284.05)",
+          "oklch(61% 0.24707 284.05)",
+          "oklch(72% 0.24707 284.05)",
+          "oklch(84% 0.24707 284.05)",
+          "oklch(95% 0.24707 284.05)"
+        ]
+      },
+      "lilas": {
+        "role": "primary",
+        "displayName": "Lilas",
+        "canonical": "#A98BFF",
+        "tonalRamp": [
+          "oklch(15% 0.16580 293.68)",
+          "oklch(26% 0.16580 293.68)",
+          "oklch(38% 0.16580 293.68)",
+          "oklch(49% 0.16580 293.68)",
+          "oklch(61% 0.16580 293.68)",
+          "oklch(72% 0.16580 293.68)",
+          "oklch(84% 0.16580 293.68)",
+          "oklch(95% 0.16580 293.68)"
+        ]
+      },
+      "lilas-hover": {
+        "role": "primary",
+        "displayName": "Lilas Hover",
+        "canonical": "#C9B8FF",
+        "tonalRamp": [
+          "oklch(15% 0.09986 295.10)",
+          "oklch(26% 0.09986 295.10)",
+          "oklch(38% 0.09986 295.10)",
+          "oklch(49% 0.09986 295.10)",
+          "oklch(61% 0.09986 295.10)",
+          "oklch(72% 0.09986 295.10)",
+          "oklch(84% 0.09986 295.10)",
+          "oklch(95% 0.09986 295.10)"
+        ]
+      },
+      "nevoa": {
+        "role": "neutral",
+        "displayName": "Nevoa",
+        "canonical": "#EEE8FF",
+        "tonalRamp": [
+          "oklch(15% 0.03139 297.72)",
+          "oklch(26% 0.03139 297.72)",
+          "oklch(38% 0.03139 297.72)",
+          "oklch(49% 0.03139 297.72)",
+          "oklch(61% 0.03139 297.72)",
+          "oklch(72% 0.03139 297.72)",
+          "oklch(84% 0.03139 297.72)",
+          "oklch(95% 0.03139 297.72)"
+        ]
+      },
+      "papel": {
+        "role": "neutral",
+        "displayName": "Papel",
+        "canonical": "#F7F5FB",
+        "tonalRamp": [
+          "oklch(15% 0.00820 301.36)",
+          "oklch(26% 0.00820 301.36)",
+          "oklch(38% 0.00820 301.36)",
+          "oklch(49% 0.00820 301.36)",
+          "oklch(61% 0.00820 301.36)",
+          "oklch(72% 0.00820 301.36)",
+          "oklch(84% 0.00820 301.36)",
+          "oklch(95% 0.00820 301.36)"
+        ]
+      },
+      "noite": {
+        "role": "neutral",
+        "displayName": "Noite",
+        "canonical": "#1B1040",
+        "tonalRamp": [
+          "oklch(15% 0.08643 287.75)",
+          "oklch(26% 0.08643 287.75)",
+          "oklch(38% 0.08643 287.75)",
+          "oklch(49% 0.08643 287.75)",
+          "oklch(61% 0.08643 287.75)",
+          "oklch(72% 0.08643 287.75)",
+          "oklch(84% 0.08643 287.75)",
+          "oklch(95% 0.08643 287.75)"
+        ]
+      },
+      "abismo": {
+        "role": "neutral",
+        "displayName": "Abismo",
+        "canonical": "#0E0820",
+        "tonalRamp": [
+          "oklch(15% 0.04894 291.58)",
+          "oklch(26% 0.04894 291.58)",
+          "oklch(38% 0.04894 291.58)",
+          "oklch(49% 0.04894 291.58)",
+          "oklch(61% 0.04894 291.58)",
+          "oklch(72% 0.04894 291.58)",
+          "oklch(84% 0.04894 291.58)",
+          "oklch(95% 0.04894 291.58)"
+        ]
+      },
+      "surface-light": {
+        "role": "neutral",
+        "displayName": "Surface Light",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0.00000 89.88)",
+          "oklch(26% 0.00000 89.88)",
+          "oklch(38% 0.00000 89.88)",
+          "oklch(49% 0.00000 89.88)",
+          "oklch(61% 0.00000 89.88)",
+          "oklch(72% 0.00000 89.88)",
+          "oklch(84% 0.00000 89.88)",
+          "oklch(95% 0.00000 89.88)"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Surface Dark",
+        "canonical": "#1B1330",
+        "tonalRamp": [
+          "oklch(15% 0.05562 293.90)",
+          "oklch(26% 0.05562 293.90)",
+          "oklch(38% 0.05562 293.90)",
+          "oklch(49% 0.05562 293.90)",
+          "oklch(61% 0.05562 293.90)",
+          "oklch(72% 0.05562 293.90)",
+          "oklch(84% 0.05562 293.90)",
+          "oklch(95% 0.05562 293.90)"
+        ]
+      },
+      "foreground-dark": {
+        "role": "neutral",
+        "displayName": "Foreground Dark",
+        "canonical": "#F6F2FF",
+        "tonalRamp": [
+          "oklch(15% 0.01773 300.07)",
+          "oklch(26% 0.01773 300.07)",
+          "oklch(38% 0.01773 300.07)",
+          "oklch(49% 0.01773 300.07)",
+          "oklch(61% 0.01773 300.07)",
+          "oklch(72% 0.01773 300.07)",
+          "oklch(84% 0.01773 300.07)",
+          "oklch(95% 0.01773 300.07)"
+        ]
+      },
+      "muted-light": {
+        "role": "neutral",
+        "displayName": "Muted Light",
+        "canonical": "#5B5378",
+        "tonalRamp": [
+          "oklch(15% 0.05983 293.87)",
+          "oklch(26% 0.05983 293.87)",
+          "oklch(38% 0.05983 293.87)",
+          "oklch(49% 0.05983 293.87)",
+          "oklch(61% 0.05983 293.87)",
+          "oklch(72% 0.05983 293.87)",
+          "oklch(84% 0.05983 293.87)",
+          "oklch(95% 0.05983 293.87)"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted Dark",
+        "canonical": "#C7BED8",
+        "tonalRamp": [
+          "oklch(15% 0.03730 301.33)",
+          "oklch(26% 0.03730 301.33)",
+          "oklch(38% 0.03730 301.33)",
+          "oklch(49% 0.03730 301.33)",
+          "oklch(61% 0.03730 301.33)",
+          "oklch(72% 0.03730 301.33)",
+          "oklch(84% 0.03730 301.33)",
+          "oklch(95% 0.03730 301.33)"
+        ]
+      },
+      "edge-light": {
+        "role": "neutral",
+        "displayName": "Edge Light",
+        "canonical": "#E4DEF5",
+        "tonalRamp": [
+          "oklch(15% 0.03165 297.70)",
+          "oklch(26% 0.03165 297.70)",
+          "oklch(38% 0.03165 297.70)",
+          "oklch(49% 0.03165 297.70)",
+          "oklch(61% 0.03165 297.70)",
+          "oklch(72% 0.03165 297.70)",
+          "oklch(84% 0.03165 297.70)",
+          "oklch(95% 0.03165 297.70)"
+        ]
+      },
+      "edge-dark": {
+        "role": "neutral",
+        "displayName": "Edge Dark",
+        "canonical": "#3A2C55",
+        "tonalRamp": [
+          "oklch(15% 0.07198 298.09)",
+          "oklch(26% 0.07198 298.09)",
+          "oklch(38% 0.07198 298.09)",
+          "oklch(49% 0.07198 298.09)",
+          "oklch(61% 0.07198 298.09)",
+          "oklch(72% 0.07198 298.09)",
+          "oklch(84% 0.07198 298.09)",
+          "oklch(95% 0.07198 298.09)"
+        ]
+      },
+      "control-light": {
+        "role": "neutral",
+        "displayName": "Control Light",
+        "canonical": "#CFC6E2",
+        "tonalRamp": [
+          "oklch(15% 0.03969 300.20)",
+          "oklch(26% 0.03969 300.20)",
+          "oklch(38% 0.03969 300.20)",
+          "oklch(49% 0.03969 300.20)",
+          "oklch(61% 0.03969 300.20)",
+          "oklch(72% 0.03969 300.20)",
+          "oklch(84% 0.03969 300.20)",
+          "oklch(95% 0.03969 300.20)"
+        ]
+      },
+      "control-dark": {
+        "role": "neutral",
+        "displayName": "Control Dark",
+        "canonical": "#54436F",
+        "tonalRamp": [
+          "oklch(15% 0.07398 301.06)",
+          "oklch(26% 0.07398 301.06)",
+          "oklch(38% 0.07398 301.06)",
+          "oklch(49% 0.07398 301.06)",
+          "oklch(61% 0.07398 301.06)",
+          "oklch(72% 0.07398 301.06)",
+          "oklch(84% 0.07398 301.06)",
+          "oklch(95% 0.07398 301.06)"
+        ]
+      },
+      "sidebar-hover": {
+        "role": "neutral",
+        "displayName": "Sidebar Hover",
+        "canonical": "#2C1D63",
+        "tonalRamp": [
+          "oklch(15% 0.11701 286.77)",
+          "oklch(26% 0.11701 286.77)",
+          "oklch(38% 0.11701 286.77)",
+          "oklch(49% 0.11701 286.77)",
+          "oklch(61% 0.11701 286.77)",
+          "oklch(72% 0.11701 286.77)",
+          "oklch(84% 0.11701 286.77)",
+          "oklch(95% 0.11701 286.77)"
+        ]
+      },
+      "sidebar-text": {
+        "role": "neutral",
+        "displayName": "Sidebar Text",
+        "canonical": "#CFC6F2",
+        "tonalRamp": [
+          "oklch(15% 0.06134 294.43)",
+          "oklch(26% 0.06134 294.43)",
+          "oklch(38% 0.06134 294.43)",
+          "oklch(49% 0.06134 294.43)",
+          "oklch(61% 0.06134 294.43)",
+          "oklch(72% 0.06134 294.43)",
+          "oklch(84% 0.06134 294.43)",
+          "oklch(95% 0.06134 294.43)"
+        ]
+      },
+      "sidebar-rule": {
+        "role": "neutral",
+        "displayName": "Sidebar Rule",
+        "canonical": "#3A2A7A",
+        "tonalRamp": [
+          "oklch(15% 0.12973 286.96)",
+          "oklch(26% 0.12973 286.96)",
+          "oklch(38% 0.12973 286.96)",
+          "oklch(49% 0.12973 286.96)",
+          "oklch(61% 0.12973 286.96)",
+          "oklch(72% 0.12973 286.96)",
+          "oklch(84% 0.12973 286.96)",
+          "oklch(95% 0.12973 286.96)"
+        ]
+      },
+      "well-dark": {
+        "role": "neutral",
+        "displayName": "Well Dark",
+        "canonical": "#23193B",
+        "tonalRamp": [
+          "oklch(15% 0.06318 294.87)",
+          "oklch(26% 0.06318 294.87)",
+          "oklch(38% 0.06318 294.87)",
+          "oklch(49% 0.06318 294.87)",
+          "oklch(61% 0.06318 294.87)",
+          "oklch(72% 0.06318 294.87)",
+          "oklch(84% 0.06318 294.87)",
+          "oklch(95% 0.06318 294.87)"
+        ]
+      },
+      "active-dark": {
+        "role": "neutral",
+        "displayName": "Active Dark",
+        "canonical": "#2D1B53",
+        "tonalRamp": [
+          "oklch(15% 0.09729 294.01)",
+          "oklch(26% 0.09729 294.01)",
+          "oklch(38% 0.09729 294.01)",
+          "oklch(49% 0.09729 294.01)",
+          "oklch(61% 0.09729 294.01)",
+          "oklch(72% 0.09729 294.01)",
+          "oklch(84% 0.09729 294.01)",
+          "oklch(95% 0.09729 294.01)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Título principal",
+        "purpose": "Login e h1 de publicações; ver exceções responsivas no DESIGN.md."
+      },
+      "body": {
+        "displayName": "Texto operacional",
+        "purpose": "Inter para listas, tabelas e formulários."
+      }
+    },
+    "shadows": [
+      {
+        "name": "social-dialog",
+        "value": "0 12px 48px #0002",
+        "purpose": "Diálogo de publicações."
+      },
+      {
+        "name": "mobile-navigation",
+        "value": "12px 0 40px #0002",
+        "purpose": "Menu aberto nos shells social e financeiro em celular."
+      }
+    ],
+    "motion": [
+      {
+        "name": "navy-float",
+        "value": "2.4s ease-in-out infinite; translateY(-5px) at 50%",
+        "purpose": "Logo do loader; desativado com movimento reduzido."
+      },
+      {
+        "name": "navy-progress",
+        "value": "1.6s ease-in-out infinite; translateX(-120%) to translateX(330%)",
+        "purpose": "Trilho indeterminado; sem porcentagem nem atraso."
+      },
+      {
+        "name": "sidebar-item",
+        "value": "150ms",
+        "purpose": "Transição do item da navegação existente."
+      },
+      {
+        "name": "sidebar-collapse",
+        "value": "300ms",
+        "purpose": "Recolhimento da sidebar existente."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "social-controls-small",
+        "value": "max-width: 600px"
+      },
+      {
+        "name": "social-composer-small",
+        "value": "max-width: 720px"
+      },
+      {
+        "name": "mobile-shell",
+        "value": "max-width: 767px"
+      },
+      {
+        "name": "social-composer-medium",
+        "value": "max-width: 1000px"
+      },
+      {
+        "name": "social-workspace",
+        "value": "max-width: 1200px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário — publicações",
+      "kind": "button",
+      "description": "Ação principal existente no módulo de publicações.",
+      "html": "<button type=\"button\" class=\"ds-primary\">Nova publicação</button>",
+      "css": ".ds-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:6px 12px;border:1px solid var(--social-control,#CFC6E2);border-radius:8px;background:var(--social-surface,#fff);color:var(--social-ink,#1B1040);font-size:13px;line-height:1.5;white-space:nowrap;font-family:Inter,sans-serif;background:var(--social-primary,#6C3CF5);color:#fff;border-color:var(--social-primary,#6C3CF5);}.ds-primary:hover{border-color:var(--social-primary,#6C3CF5);}.ds-primary:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}.ds-primary:disabled{background:var(--social-well,#F7F5FB);color:var(--social-muted,#5B5378);border-color:var(--social-control,#CFC6E2);cursor:not-allowed;}@media(max-width:600px){.ds-primary{min-height:44px;}}",
+      "refersTo": "button-primary"
+    },
+    {
+      "name": "Botão secundário — publicações",
+      "kind": "button",
+      "description": "Controle de superfície com borda e foco do tema.",
+      "html": "<button type=\"button\" class=\"ds-secondary\">Cancelar</button>",
+      "css": ".ds-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:6px 12px;border:1px solid var(--social-control,#CFC6E2);border-radius:8px;background:var(--social-surface,#fff);color:var(--social-ink,#1B1040);font-size:13px;line-height:1.5;white-space:nowrap;font-family:Inter,sans-serif;}.ds-secondary:hover{border-color:var(--social-control-hover,#7A6A9E);}.ds-secondary:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}.ds-secondary:disabled{background:var(--social-well,#F7F5FB);color:var(--social-muted,#5B5378);cursor:not-allowed;}@media(max-width:600px){.ds-secondary{min-height:44px;}}",
+      "refersTo": "button-secondary"
+    },
+    {
+      "name": "Campo — publicações",
+      "kind": "input",
+      "description": "Campo com rótulo e contorno de foco compartilhado pelos controles.",
+      "html": "<label class=\"ds-field-label\" for=\"ds-post-title\">Título<input id=\"ds-post-title\" class=\"ds-field\" type=\"text\" value=\"Planejamento da semana\"></label>",
+      "css": ".ds-field-label{display:flex;flex-direction:column;gap:6px;color:var(--social-ink,#1B1040);font-size:14px;line-height:1.5;font-weight:500;font-family:Inter,sans-serif;}.ds-field{border:1px solid var(--social-control,#CFC6E2);border-radius:8px;padding:8px 10px;min-height:40px;background:var(--social-surface,#fff);color:var(--social-ink,#1B1040);max-width:100%;font:inherit;caret-color:var(--social-accent-ink,#5A2BE0);}.ds-field:focus-visible{outline:2px solid var(--social-focus,#6C3CF5);outline-offset:3px;}",
+      "refersTo": "field-social"
+    },
+    {
+      "name": "Navegação lateral — item atual",
+      "kind": "nav",
+      "description": "Estado selecionado na navegação Noite; ícone inline, sem dependência de pacote.",
+      "html": "<nav class=\"ds-sidebar\" aria-label=\"Principal\"><a class=\"ds-nav\" href=\"#dashboard\" aria-current=\"page\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Dashboard</span></a></nav>",
+      "css": ".ds-sidebar{padding:12px 8px;background:var(--sidebar-background,#1B1040);font-family:Inter,sans-serif;}.ds-nav{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:8px;font-size:14px;line-height:20px;text-decoration:none;color:#CFC6F2;transition:all 150ms;}.ds-nav:hover{background:var(--sidebar-hover,#2C1D63);color:#fff;}.ds-nav[aria-current=\"page\"]{background:rgb(var(--brand-accent,108 60 245));color:#fff;font-weight:500;}.ds-nav:focus-visible{outline:auto;}",
+      "refersTo": "nav-active"
+    },
+    {
+      "name": "Painel — publicações",
+      "kind": "card",
+      "description": "Contêiner plano usado em contas, calendário e fila.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Publicações</h2><p class=\"ds-card-text\">Acompanhe as publicações da agência.</p></section>",
+      "css": ".ds-card{background:var(--social-surface,#fff);color:var(--social-ink,#1B1040);border:1px solid var(--social-edge,#E4DEF5);border-radius:12px;padding:20px;font-family:Inter,sans-serif;}.ds-card-title{font-family:var(--font-brand-heading,Outfit),Inter,sans-serif;font-size:16px;font-weight:600;line-height:24px;margin:0;}.ds-card-text{font-size:14px;line-height:1.5;color:var(--social-muted,#5B5378);margin:4px 0 0;}@media(max-width:600px){.ds-card{padding:14px;}}",
+      "refersTo": "card-social"
+    },
+    {
+      "name": "Badge padrão",
+      "kind": "chip",
+      "description": "Selo neutro da biblioteca existente; não interativo.",
+      "html": "<span class=\"ds-badge\">Aguardando</span>",
+      "css": ".ds-badge{display:inline;color:rgb(var(--gray-600,91 83 120));background:rgb(var(--gray-100,242 238 249));padding:2px 10px;border-radius:9999px;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;font-family:Inter,sans-serif;}",
+      "refersTo": "badge-default"
+    },
+    {
+      "name": "Controle de tema",
+      "kind": "button",
+      "description": "Amostra visual do estado escuro; persistência e alternância ficam no componente React.",
+      "html": "<button type=\"button\" class=\"ds-theme\" aria-label=\"Ativar modo claro\" title=\"Ativar modo claro\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42\"/></svg><span>Modo claro</span></button>",
+      "css": ".ds-theme{display:inline-flex;min-height:40px;align-items:center;gap:8px;border-radius:8px;border:1px solid rgb(var(--gray-300,207 198 226));background:var(--social-surface,#fff);color:rgb(var(--gray-700,64 51 95));padding:8px 12px;font-size:14px;line-height:20px;font-family:Inter,sans-serif;}.ds-theme:hover{background:rgb(var(--gray-50,251 250 254));}.ds-theme:focus-visible{outline:2px solid rgb(var(--brand-accent,108 60 245));outline-offset:2px;}.ds-theme:disabled{opacity:.5;}"
+    },
+    {
+      "name": "Carregamento Navy",
+      "kind": "custom",
+      "description": "Apresentação do loader em canvas claro; SVG oficial inline. No app, a versão branca atende ao escuro e o contêiner é fullscreen.",
+      "html": "<div class=\"ds-loading\" role=\"status\" aria-label=\"Navy App — carregando\" aria-live=\"polite\" aria-busy=\"true\"><svg class=\"ds-loader-logo\" role=\"img\" aria-label=\"Navy App\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"14 10 384 94\"><g transform=\"rotate(-8 60 64)\"><path fill=\"#1B1040\" d=\"M55 34 A31 46 0 0 0 24 80 L55 80 Z\"/><path fill=\"#6C3CF5\" d=\"M63 16 A35 64 0 0 1 98 80 L63 80 Z\"/></g><path d=\"M20 94 Q40 101 60 95 T100 92\" fill=\"none\" stroke=\"#1B1040\" stroke-width=\"10\" stroke-linecap=\"round\"/><circle cx=\"96\" cy=\"26\" r=\"6\" fill=\"#6C3CF5\"/><g transform=\"translate(124 -2)\"><g fill=\"none\" stroke=\"#1B1040\" stroke-width=\"10\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 70 V45 a15 15 0 0 1 30 0 V70\"/><circle cx=\"79\" cy=\"50\" r=\"20\"/><path d=\"M99 30 V70\"/><path d=\"M117 30 L134 70 L151 30\"/><path d=\"M165 30 L182 70\"/><path d=\"M199 30 L172 94\"/></g><g transform=\"translate(214 26.7) scale(.85)\" fill=\"none\" stroke=\"#6C3CF5\" stroke-width=\"4\" stroke-linecap=\"round\"><circle cx=\"8\" cy=\"8\" r=\"8\"/><path d=\"M16 0 V16\"/><path d=\"M24 0 V24\"/><circle cx=\"32\" cy=\"8\" r=\"8\"/><path d=\"M48 0 V24\"/><circle cx=\"56\" cy=\"8\" r=\"8\"/></g></g></svg><p class=\"ds-loading-label\">Carregando aplicativo…</p><div class=\"ds-track\" aria-hidden=\"true\"><span></span></div></div>",
+      "css": ".ds-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#F7F5FB;color:#1B1040;font-family:Inter,sans-serif;}.ds-loader-logo{width:256px;max-width:75vw;height:auto;animation:ds-navy-float 2.4s ease-in-out infinite;}.ds-loading-label{margin:24px 0 0;font-size:14px;line-height:20px;color:#5B5378;}.ds-track{width:120px;height:3px;overflow:hidden;margin-top:20px;border-radius:3px;background:#E4DEF5;}.ds-track span{display:block;width:45%;height:100%;background:#6C3CF5;animation:ds-navy-progress 1.6s ease-in-out infinite;}@keyframes ds-navy-float{50%{transform:translateY(-5px);}}@keyframes ds-navy-progress{from{transform:translateX(-120%);}to{transform:translateX(330%);}}@media(prefers-reduced-motion:reduce){.ds-loader-logo,.ds-track span{animation:none;}.ds-track span{width:100%;opacity:.65;}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Navegar a operação da agência",
+    "overview": "Navy App é a identidade aprovada para a instância `hadar`: uma carta náutica para acompanhar tarefas, clientes e financeiro. O veleiro oficial, o logotipo monolinha e o detalhe lilás dão reconhecimento à marca; a interface mantém a densidade operacional e a arquitetura existentes.\n\nA navegação escura ancora a tela. A área de trabalho alterna entre papel claro e abismo, com superfícies distintas, texto legível e violeta nas ações. O feixe de luz oficial aparece na apresentação do login; ele não substitui as superfícies de leitura das listas.",
+    "keyCharacteristics": [
+      "Veleiro e logotipo oficiais, sem redesenho tipográfico.",
+      "Navegação escura e área de trabalho em dois temas.",
+      "Outfit nos títulos; Inter na operação.",
+      "Violeta para ação e seleção; cores semânticas para estados.",
+      "Carregamento visível com marca, sem progresso fictício."
+    ],
+    "rules": [
+      {
+        "name": "The Instance Rule",
+        "body": "Aplicar Navy somente sob `html[data-brand=\"hadar\"]`. Manter os fallbacks e a identidade de Insider; o identificador técnico `hadar` permanece.",
+        "section": "colors"
+      },
+      {
+        "name": "The Action Rule",
+        "body": "Usar violeta para ação e seleção. Preservar a distinção entre marca e estados de sucesso, alerta e erro; seus pares de contraste estão nos tokens semânticos de `app/globals.css`.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "**Do** usar Navy App como nome do produto da instância hadar e conservar o identificador técnico.",
+      "**Do** aplicar tokens por tema e conferir texto, controles, seleção e foco nos dois modos.",
+      "**Do** usar o SVG oficial com a versão adequada ao fundo, proporção e respiro preservados.",
+      "**Do** manter Inter em tabelas e formulários e Outfit nos títulos.",
+      "**Do** respeitar movimento reduzido e concluir o carregamento quando os dados estiverem prontos."
+    ],
+    "donts": [
+      "**Don't** aplicar esta identidade à Insider ou alterar seus fallbacks, logo e azul.",
+      "**Don't** redesenhar, inclinar ou digitar o logotipo com uma fonte de interface.",
+      "**Don't** renomear registros, integrações, domínios, OAuth ou a operadora legal por uma mudança de marca.",
+      "**Don't** transformar estilos locais antigos em novos tokens globais sem revisão.",
+      "**Don't** inventar progresso ou criar atraso para exibir o loader."
+    ]
+  }
+}

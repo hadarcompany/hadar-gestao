@@ -1,4 +1,5 @@
 "use client";
+import { useBrand } from "@/contexts/brand-context";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -103,6 +104,7 @@ export function AsaasChargesTab({ month, year, setMonth, setYear }: {
   setMonth: (month: number) => void;
   setYear: (year: number) => void;
 }) {
+  const brand = useBrand();
   const [charges, setCharges] = useState<Charge[]>([]);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [summary, setSummary] = useState({ total: 0, paid: 0, pending: 0, overdue: 0 });
@@ -443,7 +445,7 @@ export function AsaasChargesTab({ month, year, setMonth, setYear }: {
 
       <Modal open={showLinkModal} onClose={() => !linking && setShowLinkModal(false)} title="Vincular clientes do Asaas" size="xl">
         <div className="space-y-4">
-          <p className="text-sm leading-relaxed text-gray-600">Selecione qual cliente já cadastrado no Hadar corresponde a cada cadastro do Asaas. O vínculo é salvo uma única vez e as cobranças passam a entrar automaticamente.</p>
+          <p className="text-sm leading-relaxed text-gray-600">Selecione qual cliente já cadastrado no {brand === "hadar" ? "Navy App" : "Hadar"} corresponde a cada cadastro do Asaas. O vínculo é salvo uma única vez e as cobranças passam a entrar automaticamente.</p>
           <div className="divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200">
             {unmatchedCustomers.map((customer) => (
               <div key={customer.asaasCustomerId} className="grid gap-3 p-4 md:grid-cols-[1fr_1.2fr] md:items-center">

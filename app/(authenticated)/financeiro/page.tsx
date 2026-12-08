@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { InlineField } from "@/components/ui/inline-cell";
 import { InlineExpensePayment } from "@/components/financeiro/inline-expense-payment";
@@ -1138,9 +1139,9 @@ function CashTab() {
 // ── shared tiny components ──────────────────────────────────────
 function Spinner() {
   return (
-    <div className="flex items-center justify-center py-32">
+    <BrandLoading label="Carregando financeiro…"><div className="flex items-center justify-center py-32">
       <Loader2 size={32} className="animate-spin text-accent" />
-    </div>
+    </div></BrandLoading>
   );
 }
 

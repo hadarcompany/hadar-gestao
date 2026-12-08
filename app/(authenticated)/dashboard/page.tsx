@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { lookupJson } from "@/lib/lookup-client";
 
@@ -227,7 +228,7 @@ export default function DashboardPage() {
         <div className="lg:col-span-3 bg-white border border-gray-200 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100">
             <h2 className="text-sm font-semibold text-gray-800">Entregas no período selecionado</h2>
-            {loading && <Loader2 size={14} className="animate-spin text-accent" />}
+            {loading && <BrandLoading label="Carregando painel…"><Loader2 size={14} className="animate-spin text-accent" /></BrandLoading>}
           </div>
           {!loading && data?.nextDeliveries.length === 0 ? (
             <p className="text-xs text-gray-400 text-center py-10">Nenhuma entrega prevista neste período.</p>

@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { lookupJson } from "@/lib/lookup-client";
 
@@ -125,7 +126,7 @@ export default function CalendarioPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-24"><Loader2 size={28} className="animate-spin text-accent" /></div>
+        <BrandLoading label="Carregando calendário…"><div className="flex items-center justify-center py-24"><Loader2 size={28} className="animate-spin text-accent" /></div></BrandLoading>
       ) : (
         <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1">
           {weeks.map((week, idx) => (

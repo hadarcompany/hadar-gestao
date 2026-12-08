@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -126,7 +127,7 @@ export default function WhatsAppPage() {
         <button onClick={() => { void loadSession(); void loadConversations(); }} className="p-2 text-gray-400 hover:text-accent rounded-lg hover:bg-white" title="Atualizar"><RefreshCw size={17} /></button>
       </div>
 
-      {loading ? <div className="flex-1 flex items-center justify-center"><Loader2 className="animate-spin text-accent" /></div> : !session?.configured ? (
+      {loading ? <BrandLoading label="Carregando atendimento…"><div className="flex-1 flex items-center justify-center"><Loader2 className="animate-spin text-accent" /></div></BrandLoading> : !session?.configured ? (
         <div className="bg-white border border-gray-200 rounded-2xl p-8 max-w-2xl">
           <Settings2 className="text-accent mb-3" />
           <h2 className="font-bold text-gray-900">Servidor do WhatsApp ainda não configurado</h2>

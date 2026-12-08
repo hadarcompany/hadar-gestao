@@ -1,4 +1,6 @@
 "use client";
+import { useBrand } from "@/contexts/brand-context";
+import { productBrand } from "@/lib/product-brand";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Check, ChevronDown, FileText, History, Loader2, Mic, MicOff, Paperclip, Plus, Send, Trash2, X } from "lucide-react";
@@ -68,6 +70,7 @@ function ActionCard({ action, busy, onConfirm }: { action: ActionView; busy: boo
 }
 
 export function AssistantPanel() {
+  const brand = useBrand(), product = productBrand(brand);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<PanelMessage[]>([]);
@@ -232,10 +235,10 @@ export function AssistantPanel() {
   }
 
   return <>
-    {!open && <button onClick={() => setOpen(true)} aria-label="Abrir assistente Hadar" className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-accent hover:bg-accent-dark px-5 py-3 text-white font-semibold shadow-xl"><Bot size={20} /> Assistente</button>}
-    {open && <section role="dialog" aria-label="Assistente Hadar" className="fixed z-50 bottom-0 right-0 sm:bottom-5 sm:right-5 w-full sm:w-[440px] h-[min(760px,calc(100dvh-20px))] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-gray-200 bg-white shadow-2xl">
+    {!open && <button onClick={() => setOpen(true)} aria-label={`Abrir ${product.assistant.toLowerCase()}`} className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-accent hover:bg-accent-dark px-5 py-3 text-white font-semibold shadow-xl"><Bot size={20} /> Assistente</button>}
+    {open && <section role="dialog" aria-label={product.assistant} className="fixed z-50 bottom-0 right-0 sm:bottom-5 sm:right-5 w-full sm:w-[440px] h-[min(760px,calc(100dvh-20px))] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-gray-200 bg-white shadow-2xl">
       <header className="bg-gray-900 text-white px-4 py-3 flex items-center justify-between gap-2">
-        <div><p className="font-semibold flex items-center gap-2"><Bot size={19} /> Assistente Hadar</p><p className="text-xs text-gray-300 mt-0.5">Comandos por texto ou voz · Claude</p></div>
+        <div><p className="font-semibold flex items-center gap-2"><Bot size={19} /> {product.assistant}</p><p className="text-xs text-gray-300 mt-0.5">Comandos por texto ou voz · Claude</p></div>
         <div className="flex gap-1">
           <button title="Histórico de ações" aria-label="Ver histórico de ações" disabled={busy} onClick={() => { setShowHistory(!showHistory); if (!showHistory) loadHistory(); }} className="p-2 rounded-lg hover:bg-white/10 disabled:opacity-40"><History size={17} /></button>
           <button title="Nova conversa" aria-label="Iniciar nova conversa" disabled={busy || listening || readingFiles} onClick={() => { setMessages([]); setAttachments([]); setDraft(""); setError(""); setShowHistory(false); }} className="p-2 rounded-lg hover:bg-white/10 disabled:opacity-40"><Plus size={18} /></button>

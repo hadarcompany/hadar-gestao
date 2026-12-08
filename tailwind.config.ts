@@ -25,10 +25,11 @@ const config: Config = {
           white: "#FFFFFF",
         },
         sidebar: {
-          DEFAULT: "#ffffff",
-          hover: "#f5f5f4",
+          DEFAULT: "var(--sidebar-background, #ffffff)",
+          hover: "var(--sidebar-hover, #f5f5f4)",
           active: "var(--brand-active)",
         },
+        gray: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map(tone => [tone, `rgb(var(--gray-${tone}) / <alpha-value>)`])),
       },
     },
   },

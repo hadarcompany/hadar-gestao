@@ -1,4 +1,7 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
+import { useBrand } from "@/contexts/brand-context";
+import { productBrand } from "@/lib/product-brand";
 
 import { Avatar } from "@/components/ui/avatar";
 import { ClientIdentity } from "@/components/clients/client-identity";
@@ -78,6 +81,7 @@ const QUALITY_FIELDS: { key: keyof Omit<QualityScores, "avg">; label: string }[]
 
 // ── main component ──────────────────────────────────────────────
 export default function NpsPage() {
+  const brand = useBrand(), product = productBrand(brand);
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
   const [month, setMonth] = useState(CURRENT_MONTH);
   const [year, setYear] = useState(CURRENT_YEAR);
@@ -147,7 +151,7 @@ export default function NpsPage() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-8 gap-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-            Atendimento e NPS Hadar
+            Atendimento e NPS {brand === "hadar" ? "Navy" : "Hadar"}
           </h1>
           <p className="text-gray-400 mt-1">Avaliação de risco de churn e qualidade dos clientes.</p>
         </div>
@@ -197,9 +201,9 @@ export default function NpsPage() {
           </div>
 
           {loading ? (
-            <div className="flex items-center justify-center py-32">
+            <BrandLoading label="Carregando avaliações…"><div className="flex items-center justify-center py-32">
               <Loader2 size={32} className="animate-spin text-accent" />
-            </div>
+            </div></BrandLoading>
           ) : (
             <>
               {/* DASHBOARD - 3 CARTÕES LADO A LADO */}
@@ -209,7 +213,7 @@ export default function NpsPage() {
                   {/* Card 1: NPS Geral */}
                   <div className="bg-white/80 backdrop-blur-xl border border-gray-200/60 rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between group hover:border-gray-300 transition-colors">
                     <div className="flex items-start justify-between mb-4">
-                      <h3 className="text-sm font-semibold text-gray-500">NPS Geral Hadar</h3>
+                      <h3 className="text-sm font-semibold text-gray-500">NPS Geral {brand === "hadar" ? "Navy" : "Hadar"}</h3>
                       <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center text-accent">
                         <Gauge size={20} />
                       </div>
@@ -442,6 +446,7 @@ function ScoreSlider({ label, value, onChange }: { label: string; value: string;
 
 // ── History Tab (Ajustado para Hadar) ───────────────────────────
 function HistoryTab() {
+  const brand = useBrand();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [clients, setClients] = useState<{ id: string; name: string }[]>([]);
   const [selectedClient, setSelectedClient] = useState("");
@@ -496,9 +501,9 @@ function HistoryTab() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-32">
+        <BrandLoading label="Carregando avaliações…"><div className="flex items-center justify-center py-32">
           <Loader2 size={32} className="animate-spin text-accent" />
-        </div>
+        </div></BrandLoading>
       ) : chartData.length === 0 ? (
         <div className="bg-white/40 border border-gray-200 border-dashed rounded-2xl p-10 text-center">
           <p className="text-gray-400">Sem dados históricos para exibir neste período.</p>
@@ -521,7 +526,7 @@ function HistoryTab() {
               {/* Cores alinhadas à nova identidade */}
               <Line type="monotone" dataKey="churn" stroke="#10b981" name="Risco Churn (Saúde)" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
               <Line type="monotone" dataKey="qualidade" stroke="#3b82f6" name="Qualidade" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
-              <Line type="monotone" dataKey="nps" stroke="#FF5A00" name="NPS Médio" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
+              <Line type="monotone" dataKey="nps" stroke={brand === "hadar" ? "rgb(var(--brand-accent))" : "#FF5A00"} name="NPS Médio" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>

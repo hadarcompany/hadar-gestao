@@ -1,4 +1,5 @@
 "use client";
+import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/auth-context";
@@ -129,7 +130,7 @@ export default function EquipePage() {
         <button type="submit" disabled={creating} className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold bg-accent hover:bg-accent-dark text-white rounded-xl disabled:opacity-50">{creating && <Loader2 size={16} className="animate-spin" />}{creating ? "Cadastrando..." : "Cadastrar usuário"}</button>
       </div>
     </form>}
-    {loading ? <div className="flex items-center justify-center py-20" role="status" aria-label="Carregando equipe"><Loader2 size={24} className="animate-spin text-accent-dark" /></div> : <div className="space-y-6">
+    {loading ? <BrandLoading label="Carregando equipe…"><div className="flex items-center justify-center py-20" role="status" aria-label="Carregando equipe"><Loader2 size={24} className="animate-spin text-accent-dark" /></div></BrandLoading> : <div className="space-y-6">
       {!users.length && !error && <p className="text-sm text-gray-500">Nenhum membro cadastrado. Use “Novo usuário” para adicionar a equipe.</p>}
       {users.map(member => <div key={member.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-gray-200">

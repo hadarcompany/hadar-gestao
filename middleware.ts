@@ -5,6 +5,8 @@ import { trialDenial } from "./lib/instance-trial";
 import { isPublicLegalPage } from "./lib/public-legal";
 
 export async function middleware(request: NextRequest) {
+  // Public product metadata contains no account or business data.
+  if (request.nextUrl.pathname === "/manifest.webmanifest" && ["GET", "HEAD"].includes(request.method)) return NextResponse.next();
   // Static notices must remain readable without an account or an active trial.
   if (isPublicLegalPage(request.nextUrl.pathname, request.method)) return NextResponse.next();
   const expired = trialDenial(request);
