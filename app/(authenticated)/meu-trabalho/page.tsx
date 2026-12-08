@@ -1,5 +1,7 @@
 "use client";
 
+import { TaskLoading } from "@/components/tasks/task-loading";
+
 import { lookupJson } from "@/lib/lookup-client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
@@ -413,7 +415,7 @@ export default function MeuTrabalhoPage() {
 
           {taskError && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{taskError}</p>}
           {loading || (tab === "COMPLETED" && historyLoading) ? (
-            <div className="flex items-center justify-center py-16 bg-white border border-gray-200 rounded-xl"><Loader2 size={24} className="animate-spin text-accent" /></div>
+            <TaskLoading />
           ) : displayedTasks.length === 0 ? (
             <p className="text-xs text-gray-400 text-center py-14 bg-white border border-gray-200 rounded-xl">Nenhuma tarefa nesta aba.</p>
           ) : tab !== "COMPLETED" ? (
@@ -471,7 +473,7 @@ export default function MeuTrabalhoPage() {
             </div>
           )}
           {notifLoading ? (
-            <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-accent" /></div>
+            <TaskLoading />
           ) : notifications.length === 0 ? (
             <p className="text-xs text-gray-400 text-center py-14">Nenhuma notificação por aqui.</p>
           ) : (

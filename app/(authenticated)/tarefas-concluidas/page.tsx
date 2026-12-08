@@ -1,5 +1,7 @@
 "use client";
 
+import { TaskLoading } from "@/components/tasks/task-loading";
+
 import { lookupJson } from "@/lib/lookup-client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
@@ -7,7 +9,7 @@ import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
 import { Avatar } from "@/components/ui/avatar";
 import { type TaskData } from "@/lib/types";
 import {
-  Loader2, ChevronLeft, ChevronRight, ChevronDown, CheckCircle2, XCircle, ArrowLeft, Search, History,
+  ChevronLeft, ChevronRight, ChevronDown, CheckCircle2, XCircle, ArrowLeft, Search, History,
 } from "lucide-react";
 import Link from "next/link";
 import { startOfWeek, endOfWeek, addWeeks, subWeeks, format } from "date-fns";
@@ -243,7 +245,7 @@ export default function TarefasConcluidasPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-20"><Loader2 size={28} className="animate-spin text-accent" /></div>
+        <TaskLoading />
       ) : activeGroups.length + inactiveGroups.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center bg-white border border-gray-200 border-dashed rounded-xl">
           <History size={26} className="text-gray-300 mb-3" />

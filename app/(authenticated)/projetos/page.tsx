@@ -1,5 +1,7 @@
 "use client";
 
+import { TaskLoading } from "@/components/tasks/task-loading";
+
 import { InlineField } from "@/components/ui/inline-cell";
 import { apiJson } from "@/components/workflows/controls";
 import { canEdit } from "@/lib/permissions";
@@ -227,7 +229,7 @@ export default function ProjetosPage() {
 
       {error && !showForm && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><p>{error}</p><button type="button" className="rounded underline focus-visible:ring-2 focus-visible:ring-accent" onClick={() => void fetchProjects()}>Tentar novamente</button></div>}
       {loading ? (
-        <div className="flex items-center justify-center py-24"><Loader2 size={28} className="animate-spin text-accent" /></div>
+        <TaskLoading />
       ) : sorted.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center bg-white border border-gray-200 border-dashed rounded-xl">
           <FolderKanban size={28} className="text-gray-300 mb-3" />
@@ -286,7 +288,7 @@ export default function ProjetosPage() {
                 {open && (
                   <div className="border-t border-gray-100">
                     {p.tasksLoaded === false ? <div className="flex items-center gap-2 px-4 py-4 text-sm text-gray-600">
-                      {taskErrors[p.id] ? <><p role="alert">{taskErrors[p.id]}</p><button type="button" className="rounded underline focus-visible:ring-2 focus-visible:ring-accent" onClick={() => { setTaskErrors(previous => ({ ...previous, [p.id]: "" })); void loadTasks(p.id); }}>Tentar novamente</button></> : <p role="status">Carregando tarefas…</p>}
+                      {taskErrors[p.id] ? <><p role="alert">{taskErrors[p.id]}</p><button type="button" className="rounded underline focus-visible:ring-2 focus-visible:ring-accent" onClick={() => { setTaskErrors(previous => ({ ...previous, [p.id]: "" })); void loadTasks(p.id); }}>Tentar novamente</button></> : <TaskLoading compact />}
                     </div> : p.tasks.length === 0 ? (
                       <div className="flex items-center justify-between px-4 py-4 text-xs text-gray-400">
                         Nenhuma tarefa neste projeto ainda.

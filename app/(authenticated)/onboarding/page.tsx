@@ -1,5 +1,7 @@
 "use client";
 
+import { TaskLoading } from "@/components/tasks/task-loading";
+
 import { lookupJson } from "@/lib/lookup-client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
@@ -172,7 +174,7 @@ export default function OnboardingPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-24"><Loader2 size={28} className="animate-spin text-accent" /></div>
+        <TaskLoading />
       ) : visible.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center bg-white border border-gray-200 border-dashed rounded-xl">
           <Rocket size={26} className="text-gray-300 mb-3" />

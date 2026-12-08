@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadRouteModule } from "./helpers/route-module";
+import { recurrenceFrequency, recurrenceState } from "../lib/workflows/recurring-tasks";
+import { canVisitPage } from "../lib/page-access";
+import { guardApiRequest } from "../lib/api-guard";
+import { parseRecurrence, nextOccurrence, atLocal, localDay } from "../lib/workflows/schedule";
+
+const admin = { id: "admin", name: "Admin", role: "ADMIN", permissions: null };
+const personal = { id: "staff", name: "Staff", role: "MEMBER", permissions: { "meu-trabalho": "edit" } };
+const recurrence = { mode: "weekly" as const, days: [1, 2, 5], intervalDays: 7, time: "08:00", endDate: null };
+const task = (id: string, owner = "admin") => ({ id, title: `Task ${id}`, status: "IN_PROGRESS", createdById: owner, client: { id: "client", name: "Client" }, assignees: [{ userId: owner, user: { id: owner, name: owner } }] });
+
+test("recurring list authorizes first, returns one row per series, includes paused and excludes reminders", async () => {
+  let calls = 0;
+  const queries: any[] = [];
+  const db = {
+    workflowTaskRule: { findMany: async (query: any) => { ++calls; queries.push(query); return [
+      { id: "series", seedTask: task("seed"), latestTaskId: "latest", createdById: "admin", config: { recurrence }, enabled: false, nextAt: null, updatedAt: new Date() },
+      { id: "reminder", seedTask: task("reminder"), latestTaskId: "reminder", config: { recurrence: null, leadMinutes: 60 } },
+    ]; } }, task: { findMany: async () => [task("latest")] },
+  };
+  const make = (auth: any) => loadRouteModule("app/api/tasks/recurring/route.ts", {
+    "@/lib/prisma": { prisma: db },
+    "@/lib/workflows/http": { workflowAuth: async (req: Request, route: string) => !auth ? { response: Response.json({}, { status: 401 }) } : { auth, response: await guardApiRequest(auth, req, route) }, workflowError: (error: Error) => { throw error; } },
+  });
+  const request = () => new Request("https://app.test/api/tasks/recurring");
+  assert.equal((await make(null).GET(request())).status, 401);
+  assert.equal((await make({ ...personal, permissions: {} }).GET(request())).status, 403);
+  assert.equal(calls, 0);
+  const rows = await (await make(admin).GET(request())).json();
+  assert.equal(rows.length, 1); assert.equal(rows[0].taskId, "latest"); assert.equal(rows[0].enabled, false);
+  assert.deepEqual(rows[0].assignees, [{ id: "admin", name: "admin" }]);
+  assert.equal(rows[0].editable, true); assert.equal(rows[0].createdById, undefined); assert.equal(rows[0].config, undefined);
+  assert.equal(queries[0].select.seedTask.select.description, undefined);
+});
+
+test("personal recurrence listing scopes seed and occurrences and never exposes another owner's seed", async () => {
+  let query: any, taskQuery: any;
+  const owned = task("owned", "staff");
+  const db = { workflowTaskRule: { findMany: async (q: any) => { query = q; return [{ id: "series", seedTask: task("private"), occurrences: [owned], latestTaskId: "private-latest", createdById: "admin", config: { recurrence }, enabled: true }]; } }, task: { findMany: async (q: any) => { taskQuery = q; return []; } } };
+  const route = loadRouteModule("app/api/tasks/recurring/route.ts", { "@/lib/prisma": { prisma: db }, "@/lib/workflows/http": { workflowAuth: async () => ({ auth: personal }), workflowError: (e: Error) => { throw e; } } });
+  const rows = await (await route.GET(new Request("https://app.test/api/tasks/recurring?all=1"))).json();
+  assert.equal(rows[0].taskId, "owned"); assert.equal(rows[0].title, "Task owned"); assert.equal(rows[0].editable, false);
+  assert.equal(query.where.OR[0].seedTask.OR[0].createdById, "staff");
+  assert.equal(taskQuery.where.OR[0].createdById, "staff");
+});
+
+test("pause is locked, flag-only and refuses stale versions and unauthorized series editors", async () => {
+  const version = new Date("2026-12-08T12:00:00Z"); let saved: any, locked = false;
+  let rule = { id: "series", seedTaskId: "seed", createdById: "admin", latestTaskId: "latest", config: { recurrence, leadMinutes: 60 }, updatedAt: version };
+  const tx = { task: { findUniqueOrThrow: async () => ({ workflowRuleId: "series" }) }, $executeRaw: async () => { locked = true; }, workflowTaskRule: { findUniqueOrThrow: async () => rule, update: async (q: any) => { assert.ok(locked); saved = q; return { ...rule, ...q.data }; } } };
+  const make = (auth: any) => loadRouteModule("app/api/tasks/[id]/workflow/route.ts", {
+    "@/lib/prisma": { prisma: { $transaction: (fn: any) => fn(tx) } },
+    "@/lib/workflows/http": { workflowAuth: async () => ({ auth }), workflowError: (e: Error) => Response.json({ error: e.message }, { status: 400 }) },
+    "@/lib/workflows/schedule": { parseRecurrence, nextOccurrence, atLocal, localDay },
+  });
+  const request = (body: any) => new Request("https://app.test/api/tasks/seed/workflow", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const context = { params: Promise.resolve({ id: "seed" }) };
+  assert.equal((await make(personal).PATCH(request({ enabled: false, expectedUpdatedAt: version.toISOString() }), context)).status, 400);
+  assert.equal(saved, undefined);
+  assert.equal((await make(admin).PATCH(request({ enabled: false, expectedUpdatedAt: "stale" }), context)).status, 400);
+  assert.equal(saved, undefined);
+  assert.equal((await make(admin).PATCH(request({ enabled: false, expectedUpdatedAt: version.toISOString(), recurrence: null }), context)).status, 200);
+  assert.deepEqual(JSON.parse(JSON.stringify((saved as any).data)), { enabled: false });
+});
+
+test("recurrence labels and page access distinguish paused, expired and completion waiting", () => {
+  assert.equal(recurrenceFrequency(recurrence), "Toda semana: Seg, Ter, Sex");
+  assert.equal(recurrenceFrequency({ ...recurrence, mode: "monthly", days: [4, 20] }), "Todo mês: 4, 20");
+  const base = { recurrence, enabled: true, nextAt: null, taskStatus: "IN_PROGRESS" };
+  assert.equal(recurrenceState({ ...base, enabled: false }, "2026-12-08"), "Pausada");
+  assert.equal(recurrenceState({ ...base, recurrence: { ...recurrence, endDate: "2026-12-07" } }, "2026-12-08"), "Encerrada");
+  assert.equal(recurrenceState({ ...base, recurrence: { ...recurrence, mode: "afterCompletion" } }, "2026-12-08"), "Aguarda conclusão");
+  assert.equal(canVisitPage(personal as any, "/tarefas-recorrentes"), true);
+  assert.equal(canVisitPage({ ...personal, permissions: {} } as any, "/tarefas-recorrentes"), false);
+});
+
+test("resume computes a future weekly occurrence without overwriting config and refuses an expired completion series", async () => {
+  const version = new Date("2026-12-08T12:00:00Z"); let saved: any;
+  const rule = { id: "series", seedTaskId: "seed", createdById: "admin", latestTaskId: "latest", updatedAt: version, config: { recurrence: { ...recurrence, endDate: null as string | null }, leadMinutes: 120 } };
+  const tx = { $executeRaw: async () => 1, task: { findUniqueOrThrow: async ({ where }: any) => where.id === "latest" ? { dueDate: null, status: "IN_PROGRESS", completedAt: null } : { workflowRuleId: "series" } }, workflowTaskRule: { findUniqueOrThrow: async () => rule, update: async (q: any) => { saved = q; return { ...rule, ...q.data }; } } };
+  const route = loadRouteModule("app/api/tasks/[id]/workflow/route.ts", { "@/lib/prisma": { prisma: { $transaction: (fn: any) => fn(tx) } }, "@/lib/workflows/http": { workflowAuth: async () => ({ auth: admin }), workflowError: (e: Error) => Response.json({ error: e.message }, { status: 400 }) }, "@/lib/workflows/schedule": { parseRecurrence, nextOccurrence, atLocal, localDay } });
+  const request = () => new Request("https://app.test/api/tasks/seed/workflow", { method: "PATCH", body: JSON.stringify({ enabled: true, expectedUpdatedAt: version.toISOString() }) });
+  const context = { params: Promise.resolve({ id: "seed" }) };
+  assert.equal((await route.PATCH(request(), context)).status, 200);
+  assert.equal(saved.data.enabled, true); assert.ok(saved.data.nextAt > new Date()); assert.equal(saved.data.config, undefined);
+  saved = undefined; rule.config.recurrence = { ...recurrence, mode: "afterCompletion", endDate: "2000-01-01" } as any;
+  const expired = await route.PATCH(request(), context);
+  assert.equal(expired.status, 400); assert.match((await expired.json()).error, /encerrou/); assert.equal(saved, undefined);
+});
