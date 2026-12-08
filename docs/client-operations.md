@@ -2,22 +2,31 @@
 
 A tabela em **Clientes → Tráfego e relacionamento** segue os nomes e a ordem
 das colunas do acompanhamento do Monday. Cada instância mantém sua marca.
-No computador, o cabeçalho, a conferência e o nome do cliente acompanham a
-rolagem. No celular, todas as colunas ficam disponíveis pela rolagem horizontal.
+As primeiras colunas são Clientes, Status e Data de conferência. No computador,
+o cabeçalho e o nome do cliente acompanham a rolagem. No celular, todas as
+colunas ficam disponíveis pela rolagem horizontal. A barra adicional acima
+da tabela fica acessível mesmo quando a lista está no fim e acompanha a barra
+inferior. As setas e o teclado também permitem navegar entre as colunas.
 
 **Canais** aceita várias opções: META, Google Ads, TikTok Ads, LinkedIn Ads e
 Pinterest Ads. Valores antigos ou personalizados continuam visíveis e não são
-descartados. O seletor aparece tanto na célula quanto no formulário de edição.
+descartados. O seletor aparece diretamente na célula.
 
-Editar uma célula salva somente aquele dado. Para concluir a revisão do cliente,
-use **Concluir conferência**, a caixa da coluna Conferência ou **Salvar e conferir**
-no formulário. **Salvar alterações** conserva o estado atual da conferência.
-O indicador mostra Conferido, autor e data após o servidor confirmar o registro.
-O filtro de pendentes e a contagem usam o mesmo ciclo retornado pelo servidor.
+Editar uma célula salva somente aquele dado. Escolher um **Status** registra a
+conferência sem outro botão de confirmação. Opções: Conferido, Parado,
+Aguardando pagamento, Cliente novo, Aguardando material, Social media e Falha
+no pagamento. A primeira escolha preenche a data de hoje se ela estiver vazia;
+uma data já informada é preservada. **Data de conferência** abre o calendário
+na célula, com confirmação para salvar. Informar a primeira data também
+registra a conferência, usando Conferido se nenhum status tiver sido escolhido.
+Os controles de pendência, ciclo e edição da linha em formulário foram retirados
+dessa tela. O status e a data ficam salvos até o usuário alterá-los.
 
-Os ciclos continuam sendo segunda, quarta e sexta, no horário de Brasília.
-O próximo ciclo pede uma nova conferência; o histórico anterior é preservado.
-O botão Histórico lista o autor, o horário e a observação de cada revisão.
+O histórico anterior é preservado. O botão Histórico lista status, data
+informada, autor, horário do registro e observação. O agrupamento interno por
+ciclos de segunda, quarta e sexta continua compatível com registros anteriores,
+mas não redefine o status visível. Conferências antigas aparecem como Conferido,
+com a data convertida para o horário de Brasília, sem regravar os dados.
 
 Créditos é a forma de pagamento da verba de anúncios; Situação Ads é o estado
 desse crédito. Situação Serv. continua sendo calculada pelo Financeiro/Asaas,

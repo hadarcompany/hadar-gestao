@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { workflowAuth, workflowError, text } from "@/lib/workflows/http";
 import { reviewCycle } from "@/lib/workflows/schedule";
 import { isAdmin, canView } from "@/lib/permissions";
-import { operationFields, safeOperationLink } from "@/lib/client-operations";
+import { operationFields, operationReviewState, REVIEW_STATUSES, safeOperationLink, validReviewDate } from "@/lib/client-operations";
+import { getTodayKey } from "@/lib/dates";
 
 const ROUTE = "/api/clients/operations";
 export async function GET(req: Request) {
@@ -41,9 +42,26 @@ export async function PATCH(req: Request) {
       if ((old?.version || 0) !== body.version) throw new Error("Outra pessoa atualizou este cliente. Atualize a tabela antes de salvar.");
       // A confirmation-only request must not clear fields. Older clients must also
       // preserve links and any imported metadata they do not know about.
-      const input = { ...operationFields(old?.fields), ...body.fields };
+      const input = { ...operationFields(old?.fields), ...operationReviewState(old), ...body.fields };
+      input.reviewStatus = text(input.reviewStatus, 40);
+      input.reviewDate = text(input.reviewDate, 10);
+      const statusChanged = body.fields && Object.hasOwn(body.fields, "reviewStatus");
+      const dateChanged = body.fields && Object.hasOwn(body.fields, "reviewDate");
+      let checked = typeof body.checked === "boolean" ? body.checked : null;
+      if (statusChanged) {
+        checked = input.reviewStatus !== "";
+        if (checked && !input.reviewDate && !dateChanged) input.reviewDate = getTodayKey();
+      } else if (dateChanged && input.reviewDate) {
+        checked = true;
+        if (!input.reviewStatus) input.reviewStatus = "conferido";
+      } else if (!dateChanged && checked !== null) {
+        // Keep older app versions compatible with the explicit status/date controls.
+        input.reviewStatus = checked ? input.reviewStatus || "conferido" : "";
+        input.reviewDate = checked ? input.reviewDate || getTodayKey() : "";
+      }
       const fields = {
         ...input,
+        reviewStatus: text(input.reviewStatus, 40), reviewDate: text(input.reviewDate, 10),
         observation: text(input.observation, 4000), channels: text(input.channels, 200),
         creditDueDay: input.creditDueDay == null || input.creditDueDay === "" ? null : Number(input.creditDueDay),
         paymentMethod: text(input.paymentMethod, 30), creditStatus: text(input.creditStatus, 30),
@@ -51,6 +69,7 @@ export async function PATCH(req: Request) {
         relationship: input.relationship === true,
         mentalMapUrl: text(input.mentalMapUrl, 2000), googleBusinessUrl: text(input.googleBusinessUrl, 2000),
       };
+      if ((fields.reviewStatus && !REVIEW_STATUSES.some(status => status.value === fields.reviewStatus)) || !validReviewDate(fields.reviewDate)) throw new Error("Selecione um status e uma data de conferência válidos.");
       if ((fields.creditDueDay !== null && (!Number.isInteger(fields.creditDueDay) || fields.creditDueDay < 1 || fields.creditDueDay > 31)) || !Number.isSafeInteger(fields.budgetCents) || fields.budgetCents < 0) throw new Error("Dia de vencimento ou orçamento inválido.");
       if (!["", "cartao", "pix", "boleto"].includes(fields.paymentMethod) || !["", "regular", "pendente", "vencido"].includes(fields.creditStatus) || !["", "otimo", "bom", "ruim"].includes(fields.temperature)) throw new Error("Selecione uma opção válida.");
       for (const link of [fields.mentalMapUrl, fields.googleBusinessUrl]) if (link && !safeOperationLink(link)) throw new Error("Use um link completo começando com https:// ou http://, sem usuário e senha.");
@@ -67,7 +86,6 @@ export async function PATCH(req: Request) {
           await tx.notification.create({ data: { userId: owner.id, type: "TASK_UPDATE", title: `Acompanhar relacionamento: ${client.name}`, taskId: task.id, clientId, dedupeKey: `relationship:${task.id}` } });
         }
       }
-      const checked = typeof body.checked === "boolean" ? body.checked : null;
       const review = checked === true ? { checkedCycle: cycle, checkedAt: now, checkedBy: auth.name } : checked === false ? { checkedCycle: null, checkedAt: null, checkedBy: null } : {};
       if (checked === true) await tx.clientOperationReview.upsert({ where: { clientId_cycle: { clientId, cycle } }, create: { clientId, cycle, checkedAt: now, checkedBy: auth.name, snapshot: fields }, update: { checkedAt: now, checkedBy: auth.name, snapshot: fields } });
       return tx.clientOperations.upsert({ where: { clientId }, create: { clientId, fields, relationshipTaskId, ...review, version: 1 }, update: { fields, relationshipTaskId, ...review, version: { increment: 1 } } });

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadRouteModule } from "./helpers/route-module";
-import { EMPTY_OPERATION_FIELDS, selectedChannels, safeOperationLink } from "../lib/client-operations";
+import { EMPTY_OPERATION_FIELDS, selectedChannels, safeOperationLink, operationReviewState, validReviewDate } from "../lib/client-operations";
 
 function setup() {
   let saved: any = null, cycle = "2026-12-07", cycleCalls = 0;
@@ -100,4 +100,46 @@ test("channel choices normalize legacy names, keep custom values and allow multi
   assert.equal(safeOperationLink("javascript:alert(1)"), null);
   assert.equal(safeOperationLink("https://example.com/"), "https://example.com/");
   assert.equal(EMPTY_OPERATION_FIELDS.budgetCents, 0);
+});
+
+test("selecting a status registers the review; manual date and status survive a later cycle and unrelated edits", async () => {
+  const s = setup();
+  let response = await s.patch({ clientId: "client", version: 0, fields: { reviewStatus: "aguardando_material" } });
+  assert.equal(response.status, 200);
+  let data = await response.json();
+  assert.equal(data.checkedBy, "Operador de teste");
+  assert.equal(data.fields.reviewStatus, "aguardando_material");
+  assert.ok(validReviewDate(data.fields.reviewDate)); assert.ok(data.fields.reviewDate);
+  response = await s.patch({ clientId: "client", version: data.version, fields: { reviewDate: "2026-12-07" } });
+  data = await response.json(); assert.equal(data.fields.reviewDate, "2026-12-07");
+  s.setCycle("2026-12-09");
+  response = await s.patch({ clientId: "client", version: data.version, fields: { observation: "Material solicitado" } });
+  data = await response.json();
+  assert.deepEqual(operationReviewState((await s.get()).clients[0].operations), { reviewStatus: "aguardando_material", reviewDate: "2026-12-07" });
+  assert.equal(data.fields.observation, "Material solicitado"); assert.equal(s.reviews.size, 1);
+  response = await s.patch({ clientId: "client", version: data.version, fields: { reviewStatus: "conferido" } });
+  data = await response.json(); assert.equal(data.fields.reviewDate, "2026-12-07"); assert.equal(s.reviews.size, 2);
+  assert.equal((await s.patch({ clientId: "client", version: 0, fields: { reviewStatus: "parado" } })).status, 400);
+  assert.equal(s.current().fields.reviewStatus, "conferido");
+});
+
+test("calendar selection can record a first review and invalid dates/statuses cannot alter the record", async () => {
+  const s = setup();
+  const response = await s.patch({ clientId: "client", version: 0, fields: { reviewDate: "2024-02-29" } });
+  assert.equal(response.status, 200); const data = await response.json();
+  assert.equal(data.fields.reviewStatus, "conferido"); assert.equal(s.reviews.size, 1);
+  for (const fields of [{ reviewDate: "2026-02-29" }, { reviewDate: "2026-13-01" }, { reviewDate: "08/12/2026" }, { reviewStatus: "invalido" }, { reviewStatus: 3 }]) {
+    assert.equal((await s.patch({ clientId: "client", version: data.version, fields })).status, 400);
+    assert.equal(s.current().version, data.version);
+  }
+  assert.equal((await s.patch({ clientId: "client", version: data.version, fields: { reviewStatus: "", reviewDate: "" } })).status, 200);
+  assert.deepEqual(operationReviewState(s.current()), { reviewStatus: "", reviewDate: "" });
+  assert.equal(s.current().checkedAt, null); assert.equal(s.reviews.size, 1);
+});
+
+test("legacy confirmations use the São Paulo date without resetting; explicit empty values stay empty", () => {
+  assert.deepEqual(operationReviewState({ fields: {}, checkedAt: "2026-12-08T01:30:00.000Z" }), { reviewStatus: "conferido", reviewDate: "2026-12-07" });
+  assert.deepEqual(operationReviewState({ fields: { reviewStatus: "", reviewDate: "" }, checkedAt: "2026-12-08T01:30:00.000Z" }), { reviewStatus: "", reviewDate: "" });
+  assert.deepEqual(operationReviewState(null), { reviewStatus: "", reviewDate: "" });
+  for (const value of ["2026-02-30", "2026-99-99", "2026-1-1", "0000-01-01"]) assert.equal(validReviewDate(value), false);
 });
