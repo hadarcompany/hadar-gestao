@@ -19,6 +19,7 @@ import {
   Filter,
   FolderKanban,
   Rocket,
+  Repeat2,
   Settings,
   LogOut,
   ChevronLeft,
@@ -55,6 +56,7 @@ const NAV_CATEGORIES: NavCategory[] = [
     label: "Operação",
     items: [
       { href: "/tarefas", label: "Tarefas", icon: CheckSquare, permKey: "tarefas" },
+      { href: "/tarefas-recorrentes", label: "Recorrências", icon: Repeat2 },
       { href: "/projetos", label: "Projetos", icon: FolderKanban, permKey: "tarefas" },
       { href: "/meu-trabalho", label: "Meu Trabalho", icon: Briefcase, permKey: "meu-trabalho" },
       { href: "/chat-equipe", label: "Chat da equipe", icon: MessageCircle },
@@ -117,6 +119,7 @@ export function Sidebar() {
       ...cat,
       items: cat.items.filter((item) => {
         if (isAdmin) return true;
+        if (item.href === "/tarefas-recorrentes") return ["tarefas", "meu-trabalho", "calendario"].some(key => ["view", "edit"].includes(perms[key]));
         if (!item.permKey) return true;
         const level = perms[item.permKey] || "none";
         return level !== "none";

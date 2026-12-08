@@ -23,7 +23,7 @@ export function canVisitPage(user: PageUser, pathname: string): boolean {
   if (within(pathname, "/configuracoes")) return true;
   if (within(pathname, "/equipe")) return user.role === "ADMIN";
   if (within(pathname, "/projetos") || within(pathname, "/onboarding")) return view(user, "tarefas") || view(user, "clientes");
-  if (within(pathname, "/tarefas-concluidas")) return view(user, "tarefas") || view(user, "meu-trabalho") || view(user, "calendario");
+  if (within(pathname, "/tarefas-concluidas") || within(pathname, "/tarefas-recorrentes")) return view(user, "tarefas") || view(user, "meu-trabalho") || view(user, "calendario");
   const page = pageModules.find(([path]) => within(pathname, path));
   return page ? view(user, page[1]) : true;
 }

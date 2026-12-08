@@ -1,5 +1,7 @@
 "use client";
 
+import { TaskLoading } from "@/components/tasks/task-loading";
+
 import { lookupJson } from "@/lib/lookup-client";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -15,7 +17,7 @@ import { useAreas } from "@/contexts/areas-context";
 import { sortTasks, type SortKey, type SortState } from "@/lib/task-sort";
 import { type TaskData } from "@/lib/types";
 import {
-  Plus, Filter, Loader2, ChevronDown, ChevronRight, Briefcase, User, Search,
+  Plus, Filter, ChevronDown, ChevronRight, Briefcase, User, Search,
   ChevronsDownUp, ChevronsUpDown, Layers, FolderKanban, List, Pencil,
 } from "lucide-react";
 import Link from "next/link";
@@ -265,7 +267,7 @@ export default function TarefasPage() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-24"><Loader2 size={28} className="animate-spin text-accent" /></div>
+        <TaskLoading />
       ) : (groupBy === "all" ? flatTasks.length === 0 : groupedTasks.length === 0) ? (
         <div className="flex flex-col items-center justify-center py-20 text-center bg-white border border-gray-200 border-dashed rounded-xl">
           <h3 className="text-sm font-medium text-gray-900 mb-1">Nenhuma tarefa em andamento</h3>
