@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Outfit } from "next/font/google";
 import "./globals.css";
+import "./navy-interface.css";
 import { Providers } from "@/components/providers";
 import { instanceBrand } from "@/lib/instance-brand";
 import { BrandProvider } from "@/contexts/brand-context";

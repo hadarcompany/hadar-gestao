@@ -1,5 +1,8 @@
 "use client";
 import { BrandLoading } from "@/components/brand/loading-screen";
+import { useBrand } from "@/contexts/brand-context";
+import { NavyDashboard } from "@/components/dashboard/navy-dashboard";
+import type { DashboardData } from "@/lib/dashboard-types";
 
 import { lookupJson } from "@/lib/lookup-client";
 
@@ -16,25 +19,6 @@ import { type TaskData } from "@/lib/types";
 import { readDashboardResponse } from "@/lib/dashboard-response";
 import { ClipboardList, Clock, AlertTriangle, CheckCircle2, Loader2, ArrowUpRight, CircleDollarSign, Wallet, TrendingUp, RefreshCw } from "lucide-react";
 
-interface DashboardData {
-  range: { from: string; to: string };
-  stats: { pending: number; inProgress: number; overdue: number; completedInRange: number };
-  nextDeliveries: TaskData[];
-  upcomingRenewals: Array<{ id: string; name: string; logoUrl?: string | null; renewalDate: string }>;
-  financialSummary: null | {
-    synchronization?: {configured:boolean;checked:number;updated:number;failed:number;remaining:number;finishedAt:string};
-    month: number;
-    year: number;
-    received: number;
-    pending: number;
-    overdue: number;
-    expenses: number;
-    result: number;
-    overdueClients: Array<{ id: string; name: string; logoUrl?: string | null; amount: number; dueDate: string }>;
-    upcomingCharges: Array<{ id: string; amount: number; dueDate: string; client: { id: string; name: string; logoUrl?: string | null } }>;
-  };
-}
-
 function currency(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
@@ -45,6 +29,7 @@ function currentWeekAsRange() {
 }
 
 export default function DashboardPage() {
+  const brand = useBrand();
   const { user } = useAuth();
   const [range, setRange] = useState(currentWeekAsRange());
   const [isCustom, setIsCustom] = useState(false);
@@ -133,6 +118,14 @@ export default function DashboardPage() {
     { label: "Atrasadas", value: stats?.overdue ?? 0, icon: AlertTriangle, color: "text-accent", bg: "bg-accent/10" },
     { label: "Concluídas no período", value: stats?.completedInRange ?? 0, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-500/10" },
   ];
+
+  const taskModal = <TaskDetailModal open={!!selectedTask} onClose={() => setSelectedTask(null)} task={selectedTask}
+    onAttachmentsChanged={() => fetchData(range.from, range.to)} onUpdated={() => { fetchData(range.from, range.to); setSelectedTask(null); }}
+    onTaskChanged={handleRowUpdated} users={users} clients={clients} />;
+  if (brand === "hadar") return <><NavyDashboard data={data} loading={loading} range={range} isCustom={isCustom}
+    onRangeChange={handleRangeChange} onResetRange={resetToCurrentWeek} refreshError={refreshError}
+    financeSyncing={financeSyncing} syncNotice={syncNotice} onSyncFinance={() => void syncFinance()}
+    onOpenTask={setSelectedTask} onTaskUpdated={handleRowUpdated} />{taskModal}</>;
 
   return (
     <div className="min-h-screen bg-transparent w-full">
@@ -262,16 +255,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <TaskDetailModal
-        open={!!selectedTask}
-        onClose={() => setSelectedTask(null)}
-        task={selectedTask}
-        onAttachmentsChanged={() => fetchData(range.from, range.to)}
-        onUpdated={() => { fetchData(range.from, range.to); setSelectedTask(null); }}
-        onTaskChanged={handleRowUpdated}
-        users={users}
-        clients={clients}
-      />
+      {taskModal}
     </div>
   );
 }

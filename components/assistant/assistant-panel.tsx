@@ -235,7 +235,7 @@ export function AssistantPanel() {
   }
 
   return <>
-    {!open && <button onClick={() => setOpen(true)} aria-label={`Abrir ${product.assistant.toLowerCase()}`} className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-accent hover:bg-accent-dark px-5 py-3 text-white font-semibold shadow-xl"><Bot size={20} /> Assistente</button>}
+    {!open && <button onClick={() => setOpen(true)} aria-label={`Abrir ${product.assistant.toLowerCase()}`} className="app-assistant-launcher fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-accent hover:bg-accent-dark px-5 py-3 text-white font-semibold shadow-xl">{brand === "hadar" ? <img src="/brand/navy/navy-icone-violeta.svg" width={25} height={25} alt="" /> : <Bot size={20} />} Assistente</button>}
     {open && <section role="dialog" aria-label={product.assistant} className="fixed z-50 bottom-0 right-0 sm:bottom-5 sm:right-5 w-full sm:w-[440px] h-[min(760px,calc(100dvh-20px))] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-gray-200 bg-white shadow-2xl">
       <header className="bg-gray-900 text-white px-4 py-3 flex items-center justify-between gap-2">
         <div><p className="font-semibold flex items-center gap-2"><Bot size={19} /> {product.assistant}</p><p className="text-xs text-gray-300 mt-0.5">Comandos por texto ou voz · Claude</p></div>

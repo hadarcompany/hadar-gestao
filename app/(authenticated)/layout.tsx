@@ -64,10 +64,11 @@ export default function AuthenticatedLayout({
         <Sidebar />
         <main className="min-w-0 flex-1 ml-60 px-8 pb-8">
           <header className="app-topbar sticky top-0 z-40 -mx-8 mb-6 px-8 py-3 flex items-center justify-end gap-3 bg-[#f5f5f4]/85 backdrop-blur border-b border-gray-200/70">
+            {brand === "hadar" && <div className="navy-location" aria-label="Localização"><span>Navy App</span><span aria-hidden="true">/</span><span>{({ dashboard: "Visão geral", tarefas: "Tarefas", "tarefas-recorrentes": "Recorrências", projetos: "Projetos", "meu-trabalho": "Meu trabalho", "chat-equipe": "Chat da equipe", calendario: "Calendário", publicacoes: "Publicações", "minha-semana": "Minha semana", clientes: "Clientes", financeiro: "Financeiro", pipeline: "Pipeline", configuracoes: "Configurações", onboarding: "Onboarding", equipe: "Equipe", servicos: "Serviços", metas: "Metas", "meta-ads": "Meta Ads", whatsapp: "WhatsApp", nps: "NPS" } as Record<string, string>)[pathname.split("/")[1]] || "Gestão"}</span></div>}
             {brand === "hadar" ? <img className="navy-mobile-product" src="/brand/navy/navy-icone-violeta.svg" width={30} height={30} alt="Navy App" /> : (pathname.startsWith("/publicacoes") || pathname.startsWith("/financeiro")) && <span className="social-mobile-brand">Hadar Gestão</span>}
             <ThemeToggle /><NotificationBell />
           </header>
-          <div key={dataVersion}>{children}</div>
+          <div className={brand === "hadar" ? "navy-app-content" : undefined} key={dataVersion}>{children}</div>
         </main>
         {!pathname.startsWith("/chat-equipe") && <AssistantPanel />}
       </div>

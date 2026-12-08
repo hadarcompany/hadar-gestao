@@ -6,7 +6,7 @@ import { NAVY_THEME_INIT } from "../lib/brand-theme";
 import { productBrand } from "../lib/product-brand";
 import { loadRouteModule } from "./helpers/route-module";
 
-test("Navy preference initializes before hydration, validates stored values and survives unavailable storage", () => {
+test("Navy defaults to light even on a dark system, preserves explicit preferences and survives unavailable storage", () => {
   function initialize(value: string | null, systemDark: boolean, throws = false) {
     const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string> };
     runInNewContext(NAVY_THEME_INIT, { document: { documentElement: root }, localStorage: { getItem(key: string) { assert.equal(key, "navy-theme"); if (throws) throw Error("Unavailable"); return value; } }, matchMedia: () => ({ matches: systemDark }) });
@@ -14,9 +14,11 @@ test("Navy preference initializes before hydration, validates stored values and 
   }
   assert.equal(initialize("light", true).dataset.theme, "light");
   assert.equal(initialize("dark", false).style.colorScheme, "dark");
-  assert.equal(initialize(null, true).dataset.theme, "dark");
-  assert.equal(initialize("<script>invalid</script>", false).dataset.theme, "light");
+  assert.equal(initialize(null, true).dataset.theme, "light");
+  assert.equal(initialize(null, false).style.colorScheme, "light");
+  assert.equal(initialize("<script>invalid</script>", true).dataset.theme, "light");
   assert.equal(initialize(null, true, true).dataset.theme, "light");
+  assert.equal(initialize(null, true, true).style.colorScheme, "light");
 });
 
 test("favicon and product metadata stay isolated between Navy and the existing Insider identity", async () => {

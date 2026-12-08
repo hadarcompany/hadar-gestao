@@ -62,7 +62,7 @@ export function CommercialPanel() {
   const funnelMax = Math.max(1, ...(data?.funnel.map((f) => f.count) ?? [1]));
 
   return (
-    <section className="mb-6">
+    <section className="commercial-panel mb-6">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 className="text-sm font-semibold text-gray-800">Comercial</h2>
         <div className="flex items-center gap-2">
@@ -127,7 +127,7 @@ export function CommercialPanel() {
             {data?.funnel.map((f) => {
               const color = LEAD_STAGES.find((s) => s.value === f.stage)?.dot ?? "bg-gray-300";
               return (
-                <div key={f.stage} className="flex items-center gap-3">
+                <div key={f.stage} className="commercial-funnel-row flex items-center gap-3">
                   <span className="w-32 shrink-0 text-[11px] text-gray-500 truncate">{f.label}</span>
                   <div className="flex-1 h-5 bg-gray-100 rounded overflow-hidden">
                     <div
