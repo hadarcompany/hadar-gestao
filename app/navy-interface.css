@@ -51,6 +51,11 @@ html[data-brand="hadar"][data-theme="dark"] [data-task-status="COMPLETED"] { col
 html[data-brand="hadar"][data-theme="dark"] [data-task-status="CANCELLED"] { color: #FF9CAC; background: #431F35; }
 
 .navy-dashboard { display: grid; gap: 36px; padding-bottom: 24px; }
+.navy-inline-loading { display: flex; min-height: 148px; align-items: center; justify-content: center; flex-direction: column; gap: 12px; padding: 24px; color: rgb(var(--gray-600)); font-size: 13px; text-align: center; }
+.navy-inline-loading img { width: 112px; height: auto; }
+.navy-inline-loading-track { display: block; width: 72px; height: 2px; background: var(--social-edge); overflow: hidden; border-radius: 2px; }
+.navy-inline-loading-track > span { display: block; width: 40%; height: 100%; background: var(--social-focus); animation: navy-progress 1.6s ease-in-out infinite; }
+@media(prefers-reduced-motion:reduce) { .navy-inline-loading-track > span { animation: none; width: 100%; opacity: .65; } }
 .navy-page-heading, .navy-section-heading, .navy-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .navy-page-heading { padding-block: 4px 0; }
 .navy-page-heading h1 { font-size: 32px; font-weight: 600; line-height: 1.15; letter-spacing: -.03em; }

@@ -16,7 +16,8 @@ import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { CommercialPanel } from "@/components/dashboard/commercial-panel";
 import { getCurrentWeekRange, formatDateBR, formatDayMonthBR } from "@/lib/dates";
 import { type TaskData } from "@/lib/types";
-import { readDashboardResponse } from "@/lib/dashboard-response";
+import { readDashboardResponse, readDashboardFinanceResponse } from "@/lib/dashboard-response";
+import { canView } from "@/lib/permissions";
 import { ClipboardList, Clock, AlertTriangle, CheckCircle2, Loader2, ArrowUpRight, CircleDollarSign, Wallet, TrendingUp, RefreshCw } from "lucide-react";
 
 function currency(value: number) {
@@ -35,49 +36,74 @@ export default function DashboardPage() {
   const [isCustom, setIsCustom] = useState(false);
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const financialVisible = !!user && canView(user, "financeiro");
+  const [financialSummary, setFinancialSummary] = useState<DashboardData["financialSummary"]>(null);
+  const [financialLoading, setFinancialLoading] = useState(true);
+  const [financialError, setFinancialError] = useState("");
   const [users, setUsers] = useState<{ id: string; name: string; image?: string | null }[]>([]);
   const [clients, setClients] = useState<{ id: string; name: string; image?: string | null }[]>([]);
   const [selectedTask, setSelectedTask] = useState<TaskData | null>(null);
+  const lookupTaskId = brand === "hadar" ? selectedTask?.id : null;
   const defaultRangeRef = useRef(range);
   const [refreshError,setRefreshError]=useState('');
   const [financeSyncing,setFinanceSyncing]=useState(false);
   const [syncNotice,setSyncNotice]=useState('');
   const fetchSequence=useRef(0),fetching=useRef(false);
+  const financeSequence = useRef(0), financeFetching = useRef(false);
 
   const fetchData = useCallback(async (from: string, to: string,background=false) => {
     if(background && fetching.current)return;
     const sequence=++fetchSequence.current;fetching.current=true;
     if(!background)setLoading(true);
     try {
-      const res = await fetch(`/api/dashboard?from=${from}&to=${to}`, { cache: "no-store" });
+      const res = await fetch(`/api/dashboard?from=${from}&to=${to}${brand === "hadar" ? "&section=operation" : ""}`, { cache: "no-store" });
       const next=await readDashboardResponse<DashboardData>(res);if(sequence===fetchSequence.current){setData(next);setRefreshError('');}
     }catch(e){if(sequence===fetchSequence.current)setRefreshError((e as Error).message);
     } finally {
       if(sequence===fetchSequence.current){fetching.current=false;setLoading(false);}
     }
-  }, []);
+  }, [brand]);
+
+  const fetchFinance = useCallback(async (background = false) => {
+    if (brand !== "hadar" || !financialVisible || background && financeFetching.current) return;
+    const sequence = ++financeSequence.current;
+    financeFetching.current = true;
+    setFinancialLoading(true);
+    try {
+      const res = await fetch("/api/dashboard?section=finance", { cache: "no-store" });
+      const next = await readDashboardFinanceResponse<{ financialSummary: DashboardData["financialSummary"] }>(res);
+      if (sequence === financeSequence.current) { setFinancialSummary(next.financialSummary); setFinancialError(""); }
+    } catch (error) {
+      if (sequence === financeSequence.current) setFinancialError((error as Error).message);
+    } finally {
+      if (sequence === financeSequence.current) { financeFetching.current = false; setFinancialLoading(false); }
+    }
+  }, [brand, financialVisible]);
 
   useEffect(() => {
+    // Navy needs these selectors only when task details are opened.
+    if (brand === "hadar" && !lookupTaskId) return;
     lookupJson("/api/users").then(setUsers);
     lookupJson("/api/clients?view=lookup").then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [brand, lookupTaskId]);
 
   useEffect(() => { fetchData(range.from, range.to); }, [range, fetchData]);
+  useEffect(() => { void fetchFinance(); }, [fetchFinance]);
   useEffect(()=>{
-    const refresh=()=>{if(document.visibilityState==='visible')void fetchData(range.from,range.to,true);};
+    const refresh=()=>{if(document.visibilityState==='visible'){void fetchData(range.from,range.to,true);void fetchFinance(true);}};
     const timer=setInterval(refresh,60000);
     document.addEventListener('visibilitychange',refresh);
     window.addEventListener('focus',refresh);
     return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('focus',refresh);};
-  },[range.from,range.to,fetchData]);
+  },[range.from,range.to,fetchData,fetchFinance]);
   async function syncFinance(){
     setFinanceSyncing(true);setSyncNotice('');
     try{
       const response=await fetch('/api/asaas/reconcile',{method:'POST'}),result=await response.json();
       if(!response.ok||!result.configured)throw Error(result.error||'Configure a integração do Asaas antes de sincronizar.');
       setSyncNotice(result.failed?`${result.failed} cobranças não puderam ser conferidas agora. O histórico foi preservado.`:result.remaining?`${result.checked} cobranças conferidas. Ainda há ${result.remaining} para os próximos ciclos.`:'Cobranças conferidas com o Asaas.');
-      await fetchData(range.from,range.to);
+      if (brand === "hadar") await fetchFinance();
+      else await fetchData(range.from,range.to);
     }catch(e){setSyncNotice((e as Error).message);}finally{setFinanceSyncing(false);}
   }
 
@@ -123,6 +149,7 @@ export default function DashboardPage() {
     onAttachmentsChanged={() => fetchData(range.from, range.to)} onUpdated={() => { fetchData(range.from, range.to); setSelectedTask(null); }}
     onTaskChanged={handleRowUpdated} users={users} clients={clients} />;
   if (brand === "hadar") return <><NavyDashboard data={data} loading={loading} range={range} isCustom={isCustom}
+    financialSummary={financialSummary} financialVisible={financialVisible} financialLoading={financialLoading} financialError={financialError} onRetryFinance={() => void fetchFinance()}
     onRangeChange={handleRangeChange} onResetRange={resetToCurrentWeek} refreshError={refreshError}
     financeSyncing={financeSyncing} syncNotice={syncNotice} onSyncFinance={() => void syncFinance()}
     onOpenTask={setSelectedTask} onTaskUpdated={handleRowUpdated} />{taskModal}</>;
