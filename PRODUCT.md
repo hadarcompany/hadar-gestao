@@ -1,5 +1,11 @@
 # Gestão de agência — Hadar e Insider
 
+## Navy rollout to both instances — 9 December 2026
+
+The user now authorizes the Navy App identity on Insider as well as Hadar. This supersedes the earlier Hadar-only branding restrictions below. Apply the existing official Navy identity, dashboard and light/dark themes to both, with light as the default. The tenant identifier, database, users, permissions, material routing, trial and integrations remain instance-specific. Presentation is distinct from business capabilities; the Hadar-only quick service registration is not enabled on Insider by a visual change.
+
+The primary application addresses are `https://hadar.navyapp.com.br` and `https://insider.navyapp.com.br`. Preserve legacy API, webhook, callback and file endpoints during migration; ordinary pages move to the corresponding new address. Email and legal operator details remain unchanged.
+
 The existing agency management app has separate Hadar and Insider instances. Each keeps its own branding, integrations and data. The client material form described below is enabled only for Insider.
 
 ## Service contracts — Navy only (9 December 2026)

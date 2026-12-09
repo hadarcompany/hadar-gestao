@@ -1,6 +1,6 @@
 ---
 name: Navy App
-description: Sistema visual da operação de agência na instância hadar.
+description: Sistema visual Navy App das operações Hadar e Insider.
 colors:
   violeta-navy: "#6C3CF5"
   violeta-hover: "#5A2BE0"
@@ -137,7 +137,7 @@ components:
 
 **Creative North Star: "Navegar a operação da agência"**
 
-Navy App é a identidade aprovada para a instância `hadar`: uma carta náutica para acompanhar tarefas, clientes e financeiro. O veleiro oficial, o logotipo monolinha e o detalhe lilás dão reconhecimento à marca; a interface preserva a arquitetura e os fluxos existentes, aplicando a forma do manual aos controles, painéis, navegação e status.
+Navy App é a identidade aprovada para as operações Hadar e Insider: uma carta náutica para acompanhar tarefas, clientes e financeiro. O veleiro oficial, o logotipo monolinha e o detalhe lilás dão reconhecimento à marca; a interface preserva a arquitetura e os fluxos existentes, aplicando a forma do manual aos controles, painéis, navegação e status.
 
 A navegação escura ancora a tela. A área de trabalho alterna entre papel claro e abismo, com superfícies distintas, texto legível e violeta nas ações. O claro é o padrão; uma escolha explícita salva de tema tem prioridade. O feixe de luz oficial aparece na apresentação do login; ele não substitui as superfícies de leitura das listas.
 
@@ -174,7 +174,7 @@ Uma família violeta organiza marca, seleção e superfícies; os tokens do fron
 - **Camadas escuras** (`well-dark`, `active-dark`): poços de conteúdo e seleção suave, reutilizados no dashboard.
 - **Coral e menta** (`coral-light`, `coral-dark`, `mint-light`, `mint-dark`): texto de atraso/erro e feedback positivo do dashboard, adaptado ao contraste de cada tema. Os pequenos pontos de resumo usam as cores vivas oficiais; o texto usa os pares de contraste.
 
-**The Instance Rule.** Aplicar Navy somente sob `html[data-brand="hadar"]`. Manter os fallbacks e a identidade de Insider; o identificador técnico `hadar` permanece.
+**The Instance Rule.** As duas operações usam a apresentação Navy sob `html[data-brand="hadar"]`. O identificador visual é separado do identificador técnico da instância: `instanceBrand()` e `useInstance()` preservam Hadar/Insider, suas permissões, serviços e integrações. A extensão à Insider foi autorizada em 9 de dezembro de 2026.
 
 **The Action Rule.** Usar violeta para ação e seleção. Preservar a distinção entre marca e estados de sucesso, alerta e erro; seus pares de contraste estão nos tokens semânticos de `app/globals.css` e nos estados de tarefa de `app/navy-interface.css`.
 
@@ -206,7 +206,7 @@ A estrutura existente é de operação: navegação lateral fixa, topbar e conte
 
 Publicações usa painéis com preenchimento (20px), intervalos recorrentes de (12px), (20px) e (24px), e grid de calendário com sete colunas. Seu workspace secundário passa a uma coluna abaixo de (1200px); o calendário completo mantém largura mínima (770px) com rolagem horizontal. A composição de publicação tem ajustes próprios em (1000px) e (720px).
 
-Em Hadar, todo o conteúdo autenticado recebe o shell responsivo de equipe e recolhe a navegação em até (767px). A topbar passa a (64px), o breadcrumb é ocultado e a separação do conteúdo fica em (24px). O menu aberto usa `min(300px,85vw)` e o conteúdo ganha margens internas de (16px). Insider conserva sua estrutura e suas condições anteriores de shell. No módulo de publicações, controles ganham altura mínima (44px) em até (600px), com regras específicas adicionais para calendário e composição.
+Nas duas operações, todo o conteúdo autenticado recebe o shell responsivo de equipe e recolhe a navegação em até (767px). A topbar passa a (64px), o breadcrumb é ocultado e a separação do conteúdo fica em (24px). O menu aberto usa `min(300px,85vw)` e o conteúdo ganha margens internas de (16px). No módulo de publicações, controles ganham altura mínima (44px) em até (600px), com regras específicas adicionais para calendário e composição.
 
 No dashboard Hadar, a ordem é **Operação → Financeiro → Comercial**. Operação combina um resumo único de quatro métricas, entregas com status/prioridade e renovações. Financeiro reúne resultado do mês, quatro valores e listas de cobranças; sua exibição e ações seguem as permissões e dados existentes. Comercial reaproveita o painel anterior, com seis métricas distribuídas em três colunas; usa duas no celular e seis somente a partir de (1700px). Esta composição pertence ao dashboard, não é um requisito para todas as telas.
 
@@ -291,7 +291,7 @@ Os SVGs de `public/brand/navy/` são cópias oficiais. Usar `navy-logo-horizonta
 
 ### Do:
 
-- **Do** usar Navy App como nome do produto da instância hadar e conservar o identificador técnico.
+- **Do** usar Navy App como nome do produto nas duas operações e conservar seus identificadores técnicos.
 - **Do** aplicar tokens por tema e conferir texto, controles, seleção e foco nos dois modos.
 - **Do** iniciar em claro quando não houver preferência explícita e preservar a escolha salva em `navy-theme`.
 - **Do** usar os raios de controle, painel e modal conforme seu papel e manter rótulos junto aos pontos de status.
@@ -301,7 +301,7 @@ Os SVGs de `public/brand/navy/` são cópias oficiais. Usar `navy-logo-horizonta
 
 ### Don't:
 
-- **Don't** aplicar esta identidade à Insider ou alterar seus fallbacks, logo e azul.
+- **Don't** usar a identidade visual para trocar banco, usuários, permissões ou credenciais entre Hadar e Insider.
 - **Don't** redesenhar, inclinar ou digitar o logotipo com uma fonte de interface.
 - **Don't** renomear registros, integrações, domínios, OAuth ou a operadora legal por uma mudança de marca.
 - **Don't** transformar estilos locais antigos em novos tokens globais sem revisão.
