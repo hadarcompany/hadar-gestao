@@ -179,3 +179,8 @@ html[data-brand="hadar"][data-theme="dark"] [data-task-status="CANCELLED"] { col
   .navy-dashboard .commercial-funnel-row > span { width: auto; }
   .navy-dashboard .commercial-funnel-row > div { grid-column: 1/-1; grid-row: 2; }
 }
+.navy-services > div:first-child { gap: 16px; }
+@media (max-width: 1024px) {
+  .navy-services > div:first-child { flex-direction: column; align-items: stretch; }
+  .navy-services > div:first-child > div:last-child { flex-wrap: wrap; }
+}

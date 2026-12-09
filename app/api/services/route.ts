@@ -5,6 +5,11 @@ import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { dateKeyToUTCDate, getTodayKey } from "@/lib/dates";
 import { canEdit, canView } from "@/lib/permissions";
+import { instanceBrand } from "@/lib/instance-brand";
+import { contractMonthsInput, contractRenewal, serviceCategoryInput } from "@/lib/service-contracts";
+import { quickServiceAllowed, quickServiceInput, registerQuickService } from "@/lib/service-registration";
+import { calendarDate } from "@/lib/card-invoices";
+import { moneyInput } from "@/lib/finance-money";
 
 export const dynamic = "force-dynamic";
 
@@ -101,25 +106,39 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
 
+  if (body.quickClientName !== undefined) {
+    if (!quickServiceAllowed(auth, instanceBrand())) return NextResponse.json({ error: "O cadastro rápido exige permissão de edição em Clientes e Financeiro." }, { status: 403 });
+    try {
+      const input = quickServiceInput(body);
+      const service = await prisma.$transaction(tx => registerQuickService(tx, input), { timeout: 15000 });
+      return NextResponse.json(service, { status: 201 });
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error && !error.name.startsWith("Prisma") ? error.message : "Não foi possível cadastrar o contrato. Confira os dados antes de tentar novamente." }, { status: 400 });
+    }
+  }
+
+  if (!["RECURRING", "FREELANCER"].includes(body.type) || typeof body.clientId !== "string" || !await prisma.client.findUnique({ where: { id: body.clientId }, select: { id: true } })) return NextResponse.json({ error: "Selecione um tipo e um cliente válidos." }, { status: 400 });
+
   const data: Record<string, unknown> = {
     type: body.type,
     clientId: body.clientId,
   };
 
+  try {
+    if (body.category !== undefined) data.category = serviceCategoryInput(body.category);
+
   if (body.type === "RECURRING") {
     data.name = body.name;
-    data.contractMonths = body.contractMonths ? parseInt(body.contractMonths) : null;
-    if (canManageFinance) data.monthlyValue = body.monthlyValue ? parseFloat(body.monthlyValue) : null;
-    data.startDate = body.startDate ? new Date(body.startDate) : null;
+    data.contractMonths = contractMonthsInput(body.contractMonths);
+    if (canManageFinance) data.monthlyValue = body.monthlyValue === "" || body.monthlyValue == null ? null : moneyInput(body.monthlyValue, true);
+    data.startDate = body.startDate ? new Date(`${calendarDate(body.startDate)}T00:00:00.000Z`) : null;
     data.metaAds = body.metaAds || false;
     data.googleAds = body.googleAds || false;
     data.deliveriesPerWeek = body.deliveriesPerWeek ? parseInt(body.deliveriesPerWeek) : null;
     data.deliveryTypes = body.deliveryTypes || [];
 
     if (body.startDate && body.contractMonths) {
-      const start = new Date(body.startDate);
-      start.setMonth(start.getMonth() + parseInt(body.contractMonths));
-      data.nextRenewal = start;
+      data.nextRenewal = contractRenewal(data.startDate as Date, data.contractMonths as number);
     }
   } else {
     data.freelancerType = body.freelancerType || null;
@@ -132,6 +151,7 @@ export async function POST(req: NextRequest) {
     }
     data.status = body.status || "IN_PROGRESS";
   }
+  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Dados inválidos." }, { status: 400 }); }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const service = await prisma.service.create({

@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
-import { canEdit } from "@/lib/permissions";
+import { canEdit, canView } from "@/lib/permissions";
+import { contractRenewal, serviceCategoryInput } from "@/lib/service-contracts";
+import { calendarDate } from "@/lib/card-invoices";
 
 export async function PATCH(req: NextRequest, { params: routeParams }: { params: Promise<{ id: string }> }) {
   const params = await routeParams;
@@ -16,6 +18,10 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
   const body = await req.json();
   if (!canManageFinance && ["monthlyValue", "totalValue", "paymentMethod", "installments", "dataPrimeiraParcela"].some(key => body[key] !== undefined)) return NextResponse.json({ error: "Sem permissão para alterar os dados financeiros do serviço." }, { status: 403 });
   const data: Record<string, unknown> = {};
+  if (body.category !== undefined) {
+    try { data.category = serviceCategoryInput(body.category); }
+    catch (error) { return NextResponse.json({ error: (error as Error).message }, { status: 400 }); }
+  }
 
   const fields = [
     "name", "metaAds", "googleAds", "deliveryTypes", "freelancerType",
@@ -27,10 +33,17 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
   if (body.contractMonths !== undefined) { const months = body.contractMonths === null || body.contractMonths === "" ? null : Number(body.contractMonths); if (months !== null && (!Number.isInteger(months) || months < 1 || months > 1200)) return NextResponse.json({ error: "Informe de 1 a 1200 meses." }, { status: 400 }); data.contractMonths = months; }
   if (canManageFinance && body.monthlyValue !== undefined) data.monthlyValue = body.monthlyValue == null || body.monthlyValue === "" ? null : Number(body.monthlyValue);
   if (canManageFinance && body.totalValue !== undefined) data.totalValue = body.totalValue == null || body.totalValue === "" ? null : Number(body.totalValue);
-  if (body.deliveriesPerWeek !== undefined) data.deliveriesPerWeek = parseInt(body.deliveriesPerWeek);
+  if (body.deliveriesPerWeek !== undefined) {
+    const count = body.deliveriesPerWeek == null || body.deliveriesPerWeek === "" ? null : Number(body.deliveriesPerWeek);
+    if (count !== null && (!Number.isInteger(count) || count < 0 || count > 10000)) return NextResponse.json({ error: "Quantidade de entregas inválida." }, { status: 400 });
+    data.deliveriesPerWeek = count;
+  }
   if (canManageFinance && body.installments !== undefined) data.installments = body.installments == null || body.installments === "" ? null : Number(body.installments);
   if (data.installments != null && (!Number.isInteger(data.installments) || Number(data.installments) < 1 || Number(data.installments) > 600)) return NextResponse.json({ error: "Quantidade de parcelas inválida." }, { status: 400 });
-  if (body.startDate !== undefined) data.startDate = body.startDate ? new Date(body.startDate) : null;
+  if (body.startDate !== undefined) {
+    try { data.startDate = body.startDate ? new Date(`${calendarDate(body.startDate)}T00:00:00.000Z`) : null; }
+    catch { return NextResponse.json({ error: "Data de início inválida." }, { status: 400 }); }
+  }
   if (canManageFinance && body.dataPrimeiraParcela !== undefined) data.dataPrimeiraParcela = body.dataPrimeiraParcela ? new Date(body.dataPrimeiraParcela) : null;
   if (!canManageFinance) delete data.paymentMethod;
 
@@ -49,14 +62,13 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
       const startDate = body.startDate !== undefined ? body.startDate ? new Date(body.startDate) : null : existing.startDate;
       const months = body.contractMonths !== undefined ? data.contractMonths as number | null : existing.contractMonths;
       if (startDate && !Number.isFinite(+startDate)) throw new Error("Data inválida.");
-      const renewal = startDate && months ? new Date(startDate) : null;
-      if (renewal) renewal.setUTCMonth(renewal.getUTCMonth() + months!);
-      data.nextRenewal = renewal;
+      data.nextRenewal = contractRenewal(startDate, months);
     }
     return tx.service.update({ where: { id: params.id }, data, include: { client: { select: { id: true, name: true } } } });
   });
 
-  return NextResponse.json(await withMedia(service));
+  const visibleService = canView(auth, "financeiro") ? service : { ...service, monthlyValue: null, totalValue: null, paymentMethod: null, installments: null, dataPrimeiraParcela: null };
+  return NextResponse.json(await withMedia(visibleService));
 }
 
 export async function DELETE(req: NextRequest, { params: routeParams }: { params: Promise<{ id: string }> }) {

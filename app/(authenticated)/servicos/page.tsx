@@ -2,8 +2,11 @@
 import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { InlineField } from "@/components/ui/inline-cell";
-import { apiJson } from "@/components/workflows/controls";
+import { apiJson, ErrorNotice } from "@/components/workflows/controls";
 import { useAuth } from "@/contexts/auth-context";
+import { useBrand } from "@/contexts/brand-context";
+import { ServicePortfolio } from "@/components/services/service-portfolio";
+import { SERVICE_CATEGORIES, serviceCategory } from "@/lib/service-contracts";
 import { canEdit } from "@/lib/permissions";
 import { ClientIdentity } from "@/components/clients/client-identity";
 import Link from "next/link";
@@ -22,6 +25,7 @@ interface ServiceData {
   id: string;
   type: "RECURRING" | "FREELANCER";
   name: string | null;
+  category?: string | null;
   contractMonths: number | null;
   monthlyValue: number | null;
   startDate: string | null;
@@ -131,7 +135,11 @@ export default function ServicosPage() {
   const [services, setServices] = useState<ServiceData[]>([]);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"RECURRING" | "FREELANCER">("RECURRING");
+  const brand = useBrand();
+  const isNavy = brand === "hadar";
+  const [activeTab, setActiveTab] = useState<"PORTFOLIO" | "RECURRING" | "FREELANCER">(isNavy ? "PORTFOLIO" : "RECURRING");
+  const createType = activeTab === "PORTFOLIO" ? "RECURRING" : activeTab;
+  const [error, setError] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [createLoading, setCreateLoading] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
@@ -147,6 +155,7 @@ export default function ServicosPage() {
 
   // Shared form fields
   const [fName, setFName] = useState("");
+  const [fCategory, setFCategory] = useState("");
   const [fClient, setFClient] = useState("");
   const [fMonths, setFMonths] = useState("");
   const [fMonthlyValue, setFMonthlyValue] = useState("");
@@ -166,19 +175,21 @@ export default function ServicosPage() {
   const fetchServices = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     try {
-      const res = await fetch("/api/services", { cache: "no-store" });
-      const data = await res.json();
+      const data = await apiJson("/api/services");
+      setError("");
       setServices(data.services || []);
       setFinancialVisible(Boolean(data.financialVisible));
       if (data.asaasSummary) setFinancial(data.asaasSummary);
       if (data.period) setPeriod(data.period);
-    } finally {
+    } catch (error) { setError(error instanceof Error ? error.message : "Não foi possível carregar os serviços."); }
+    finally {
       if (!quiet) setLoading(false);
     }
   }, []);
 
   const fetchClients = useCallback(async () => {
-    const res = await fetch("/api/clients");
+    const res = await fetch("/api/clients?view=lookup");
+    if (!res.ok) return;
     const data = await res.json();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     setClients(data.map((c: any) => ({ id: c.id, name: c.name })));
@@ -192,6 +203,7 @@ export default function ServicosPage() {
   }, [fetchServices, fetchClients]);
 
   function resetForm() {
+    setFCategory(""); setError("");
     setFName(""); setFClient(""); setFMonths(""); setFMonthlyValue("");
     setFStartDate(""); setFMetaAds(false); setFGoogleAds(false);
     setFDeliveriesPerWeek(""); setFDeliveryTypes([]);
@@ -201,11 +213,12 @@ export default function ServicosPage() {
   }
 
   function openEdit(s: ServiceData) {
+    setFCategory(serviceCategory(s)); setError("");
     setEditService(s);
     setFName(s.name || "");
     setFClient(s.clientId);
     setFMonths(s.contractMonths ? String(s.contractMonths) : "");
-    setFMonthlyValue(s.monthlyValue ? String(s.monthlyValue) : "");
+    setFMonthlyValue(s.monthlyValue != null ? String(s.monthlyValue) : "");
     setFStartDate(s.startDate ? s.startDate.slice(0, 10) : "");
     setFMetaAds(s.metaAds);
     setFGoogleAds(s.googleAds);
@@ -213,7 +226,7 @@ export default function ServicosPage() {
     setFDeliveryTypes(s.deliveryTypes || []);
     setFFreelancerType(s.freelancerType || "LANDING_PAGE");
     setFFreelancerCustom(s.freelancerTypeCustom || "");
-    setFTotalValue(s.totalValue ? String(s.totalValue) : "");
+    setFTotalValue(s.totalValue != null ? String(s.totalValue) : "");
     setFPaymentMethod(s.paymentMethod || "A_VISTA");
     setFInstallments(s.installments ? String(s.installments) : "");
     setFStatus(s.status);
@@ -225,9 +238,9 @@ export default function ServicosPage() {
     if (!fClient) return;
     setCreateLoading(true);
     try {
-      const body: Record<string, unknown> = { type: activeTab, clientId: fClient };
+      const body: Record<string, unknown> = { type: createType, clientId: fClient, ...(isNavy ? { category: fCategory || null } : {}) };
 
-      if (activeTab === "RECURRING") {
+      if (createType === "RECURRING") {
         if (!fName.trim()) return;
         Object.assign(body, {
           name: fName, contractMonths: fMonths, monthlyValue: fMonthlyValue,
@@ -245,16 +258,14 @@ export default function ServicosPage() {
         });
       }
 
-      await fetch("/api/services", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      if (!financeEditable) for (const key of ["monthlyValue", "totalValue", "paymentMethod", "installments", "dataPrimeiraParcela"]) delete body[key];
+      await apiJson("/api/services", "POST", body);
 
       resetForm();
       setShowCreate(false);
       fetchServices();
-    } finally {
+    } catch (error) { setError(error instanceof Error ? error.message : "Não foi possível criar o serviço."); }
+    finally {
       setCreateLoading(false);
     }
   }
@@ -264,6 +275,7 @@ export default function ServicosPage() {
     setEditLoading(true);
     try {
       const body: Record<string, unknown> = {};
+      if (isNavy) body.category = fCategory || null;
 
       if (editService.type === "RECURRING") {
         Object.assign(body, {
@@ -284,16 +296,13 @@ export default function ServicosPage() {
       }
 
       if (!financeEditable) for (const key of ["monthlyValue", "totalValue", "paymentMethod", "installments", "dataPrimeiraParcela"]) delete body[key];
-      await fetch(`/api/services/${editService.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      await apiJson(`/api/services/${editService.id}`, "PATCH", body);
 
       setShowEdit(false);
       setEditService(null);
-      fetchServices();
-    } finally {
+      await fetchServices(true);
+    } catch (error) { setError(error instanceof Error ? error.message : "Não foi possível salvar o serviço."); }
+    finally {
       setEditLoading(false);
     }
   }
@@ -337,6 +346,7 @@ export default function ServicosPage() {
 
         {type === "RECURRING" ? (
           <>
+            {isNavy && <label className="block space-y-1.5 text-sm text-gray-700">Categoria do serviço<input list="service-category-options" className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" maxLength={80} placeholder="Ex.: Totem, Tráfego pago, Social media" value={fCategory} onChange={e => setFCategory(e.target.value)} /><datalist id="service-category-options">{[...new Set([...SERVICE_CATEGORIES, ...services.map(serviceCategory)])].map(category => <option key={category} value={category} />)}</datalist></label>}
             <Input label="Nome do Servico" value={fName} onChange={(e) => setFName(e.target.value)} placeholder="Ex: Gestao de Redes Sociais" />
             <div className={`grid gap-4 ${financialVisible ? "grid-cols-3" : "grid-cols-2"}`}>
               <Input label="Duracao (meses)" type="number" value={fMonths} onChange={(e) => setFMonths(e.target.value)} placeholder="12" />
@@ -408,19 +418,20 @@ export default function ServicosPage() {
   }
 
   return (
-    <div>
-      <PageHeader title="Servicos" description="Gerenciamento de servicos recorrentes e avulsos.">
+    <div className={isNavy ? "navy-services" : undefined}>
+      <PageHeader title="Serviços" description={isNavy ? "Contratos, clientes e faturamento por serviço." : "Gerenciamento de serviços recorrentes e avulsos."}>
         {financialVisible && <Link href="/financeiro" className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 transition-colors hover:border-accent hover:text-accent">
           <ReceiptText size={16} /> Cobranças Asaas
         </Link>}
-        <button onClick={() => { resetForm(); setShowCreate(true); }}
+        <button disabled={!editable} onClick={() => { resetForm(); setShowCreate(true); }}
           className="flex items-center gap-2 px-4 py-2 text-sm bg-accent hover:bg-accent-dark text-white rounded-lg transition-colors">
           <Plus size={16} /> Novo Servico
         </button>
       </PageHeader>
+      <ErrorNotice error={showCreate || showEdit ? "" : error} />
 
       {/* Summary cards */}
-      {financialVisible && <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      {financialVisible && activeTab !== "PORTFOLIO" && <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <div className="bg-white border border-gray-200 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-2">
             <DollarSign size={16} className="text-emerald-600" />
@@ -458,7 +469,8 @@ export default function ServicosPage() {
       </div>}
 
       {/* Tabs */}
-      <div className="flex gap-1 mb-6 bg-gray-50 border border-gray-200 rounded-xl p-1 w-fit">
+      <div className="flex flex-wrap gap-1 mb-6 bg-gray-50 border border-gray-200 rounded-xl p-1 w-fit">
+        {isNavy && <button onClick={() => setActiveTab("PORTFOLIO")} aria-pressed={activeTab === "PORTFOLIO"} className={`px-4 py-2 rounded-lg text-sm ${activeTab === "PORTFOLIO" ? "bg-accent/20 text-accent" : "text-gray-500 hover:text-gray-600"}`}>Por serviço</button>}
         <button onClick={() => setActiveTab("RECURRING")}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors ${activeTab === "RECURRING" ? "bg-accent/20 text-accent" : "text-gray-500 hover:text-gray-600"}`}>
           <Repeat size={14} /> Recorrentes
@@ -474,7 +486,7 @@ export default function ServicosPage() {
         <BrandLoading label="Carregando serviços…"><div className="flex items-center justify-center py-20">
           <Loader2 size={24} className="animate-spin text-accent-dark" />
         </div></BrandLoading>
-      ) : filtered.length === 0 ? (
+      ) : activeTab === "PORTFOLIO" ? <ServicePortfolio services={services} clients={clients} financialVisible={financialVisible} editable={editable} quickAllowed={financeEditable && !!user && canEdit(user, "clientes")} onEdit={openEdit} onSaved={async () => { await Promise.all([fetchServices(true), fetchClients()]); }} /> : filtered.length === 0 ? (
         <div className="text-center py-20 text-gray-400 text-sm">
           Nenhum servico {activeTab === "RECURRING" ? "recorrente" : "avulso"} cadastrado.
         </div>
@@ -575,7 +587,7 @@ export default function ServicosPage() {
         <div className="space-y-5">
           <div className="flex gap-1 bg-gray-50 border border-gray-200 rounded-xl p-1">
             <button onClick={() => setActiveTab("RECURRING")}
-              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors ${activeTab === "RECURRING" ? "bg-accent/20 text-accent" : "text-gray-500 hover:text-gray-600"}`}>
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors ${createType === "RECURRING" ? "bg-accent/20 text-accent" : "text-gray-500 hover:text-gray-600"}`}>
               <Repeat size={14} /> Recorrente
             </button>
             <button onClick={() => setActiveTab("FREELANCER")}
@@ -584,11 +596,12 @@ export default function ServicosPage() {
             </button>
           </div>
 
-          {renderServiceForm(activeTab, false)}
+          {renderServiceForm(createType, false)}
+          <ErrorNotice error={error} />
 
           <div className="flex justify-end gap-3 pt-2 border-t border-gray-200">
             <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-lg">Cancelar</button>
-            <button onClick={handleCreate} disabled={createLoading || !fClient || (activeTab === "RECURRING" && !fName.trim())}
+            <button onClick={handleCreate} disabled={createLoading || !fClient || (createType === "RECURRING" && !fName.trim())}
               className="px-6 py-2 text-sm bg-accent hover:bg-accent-dark disabled:opacity-50 text-white font-medium rounded-lg">
               {createLoading ? "Criando..." : "Criar Servico"}
             </button>
@@ -601,6 +614,7 @@ export default function ServicosPage() {
         title={`Editar Servico${editService ? ` - ${editService.name || editService.freelancerType}` : ""}`} size="lg">
         <div className="space-y-5">
           {editService && renderServiceForm(editService.type, true)}
+          <ErrorNotice error={error} />
 
           <div className="flex justify-end gap-3 pt-2 border-t border-gray-200">
             <button onClick={() => { setShowEdit(false); setEditService(null); }}

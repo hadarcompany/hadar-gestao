@@ -148,6 +148,33 @@ test("API real de cliente não busca nem devolve credenciais de plataformas", as
   assert.equal(response.status, 200); assert.equal(data.accesses, undefined);
 });
 
+test("cadastro rápido de serviço não cria clientes com permissões incompletas", async () => {
+  for (const permissions of [{ servicos: "view" }, { servicos: "edit", clientes: "view", financeiro: "edit" }, { servicos: "edit", clientes: "edit", financeiro: "view" }]) {
+    const route = loadModule("app/api/services/route.ts", {
+      "@/lib/supabase/get-server-auth": authMock({ ...member, permissions: permissions as AuthUser["permissions"] }),
+      "@/lib/prisma": { prisma: {} },
+      "@/lib/instance-brand": { instanceBrand: () => "hadar" },
+    });
+    assert.equal((await route.POST(request("/api/services", "POST", { quickClientName: "Cliente", monthlyValue: 100 }))).status, 403);
+  }
+});
+
+test("edição da categoria preserva o contrato e não revela valores a quem não vê financeiro", async () => {
+  const operator = { ...member, permissions: { servicos: "edit" as const } };
+  const tx = { $executeRaw: async () => 1, service: { update: async ({data}: any) => { assert.equal(data.category, "Totem"); assert.equal(data.deliveriesPerWeek, null); return { id: "service-1", category: "Totem", monthlyValue: 100.10, totalValue: 300.30, paymentMethod: "A_VISTA", installments: 3, dataPrimeiraParcela: "2026-12-09" }; } } };
+  const route = loadModule("app/api/services/[id]/route.ts", {
+    "@/lib/supabase/get-server-auth": authMock(operator),
+    "@/lib/prisma": { prisma: { $transaction: async (fn: any) => fn(tx) } },
+    "@/lib/media": { withMedia: async (value: unknown) => value },
+  });
+  const response = await route.PATCH(request("/api/services/service-1", "PATCH", { category: "Totem", deliveriesPerWeek: "" }), context("service-1"));
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.id, "service-1");
+  assert.equal(data.category, "Totem");
+  for (const field of ["monthlyValue", "totalValue", "paymentMethod", "installments", "dataPrimeiraParcela"]) assert.equal(data[field], null);
+});
+
 test("Acessos não executa operações e responde 410", async () => {
   for (const file of ["app/api/accesses/route.ts", "app/api/accesses/[id]/route.ts"]) {
     const route = loadModule(file);
