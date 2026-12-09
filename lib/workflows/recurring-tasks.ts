@@ -9,6 +9,15 @@ export type RecurringTask = {
   taskStatus: string;
 };
 
+/** Calendar series survive cancelling one occurrence. Completion-based series need a completion. */
+export function cancelledTaskBlocksRecurrence(recurrence: Recurrence, status: string) {
+  return status === "CANCELLED" && recurrence.mode === "afterCompletion";
+}
+
+export function defaultTaskRecurrence(day: string): Recurrence {
+  return { mode: "weekly", days: [new Date(`${day}T12:00:00Z`).getUTCDay()], intervalDays: 7, time: "09:00", endDate: null };
+}
+
 export function recurrenceFrequency(rule: Recurrence) {
   if (rule.mode === "afterCompletion") return `${rule.intervalDays} ${rule.intervalDays === 1 ? "dia" : "dias"} após concluir`;
   if (rule.mode === "monthly") return `Todo mês: ${rule.days.join(", ")}`;
@@ -30,7 +39,7 @@ export function nextPlannedOccurrence(recurrence: Recurrence, nextAt: Date | nul
 export function recurrenceState(rule: Pick<RecurringTask, "enabled" | "nextAt" | "nextOccurrenceAt" | "recurrence" | "taskStatus">, today: string) {
   if (rule.recurrence.endDate && rule.recurrence.endDate < today) return "Encerrada";
   if (!rule.enabled) return "Pausada";
-  if (rule.taskStatus === "CANCELLED") return "Tarefa cancelada";
+  if (cancelledTaskBlocksRecurrence(rule.recurrence, rule.taskStatus)) return "Tarefa cancelada";
   const upcoming = rule.nextOccurrenceAt === undefined ? rule.nextAt : rule.nextOccurrenceAt;
   if (!upcoming && rule.recurrence.mode === "afterCompletion") return "Aguarda conclusão";
   if (!upcoming) return "Encerrada";

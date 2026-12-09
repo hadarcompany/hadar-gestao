@@ -18,6 +18,12 @@ The supplied Insider PNG is the authoritative logo and its blue is #0074B1. Pres
 
 Success means new Monday rows import once, existing tasks remain intact, a client can send material on desktop or phone, and each successful submission creates exactly one correctly assigned task with downloadable original attachments.
 
+## Recurring task continuity and creation (9 December 2026)
+
+Cancelling a single weekly or monthly occurrence preserves that task's history and does not stop future scheduled occurrences. The series is controlled by its own Pause/Resume flag and optional end date. Completion-based series still wait for a completed task; a cancelled task does not count as completion. The worker keeps its stable per-occurrence deduplication keys and assigned users.
+
+The Recorrências page offers Nova tarefa recorrente to users with task creation permissions. It lazily loads the existing task form and small user/client selectors on demand. The form starts with recurrence enabled, the first due date set to today and a weekly schedule on that weekday; all schedule fields can be changed. Recurrence is required in this entry point. The existing task+workflow transaction is reused, and the list refreshes after creation. Other task creation entry points keep their existing defaults.
+
 ## Meu Trabalho — both instances
 
 Personal tasks are grouped by deadline in collapsible sections: overdue, today, the rest of this Monday–Sunday week, next week, later, and no deadline. Each pending task belongs to one section only. Completed tasks keep their existing organization by client. Client filtering, sorting, task actions, notifications and permissions remain available.
