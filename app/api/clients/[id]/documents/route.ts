@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { workflowAuth, workflowError, text } from "@/lib/workflows/http";
+import { documentFileName } from "@/lib/client-document-download";
 type Context = { params: Promise<{ id: string }> };
 const route = "/api/clients/documents";
 const select = { id: true, name: true, url: true, mime: true, bytes: true, createdAt: true, createdBy: { select: { name: true } } } as const;
@@ -11,7 +12,7 @@ export async function GET(req: Request, context: Context) {
   if (!file) return Response.json(await prisma.clientDocument.findMany({ where: { clientId }, select, orderBy: { createdAt: "desc" } }));
   const doc = await prisma.clientDocument.findFirst({ where: { id: file, clientId } });
   if (!doc?.data) return Response.json({ error: "Arquivo não encontrado." }, { status: 404 });
-  return new Response(Buffer.from(doc.data, "base64"), { headers: { "Content-Type": doc.mime || "application/octet-stream", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(doc.name)}`, "Content-Security-Policy": "sandbox; default-src 'none'", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" } });
+  return new Response(Buffer.from(doc.data, "base64"), { headers: { "Content-Type": doc.mime || "application/octet-stream", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(documentFileName(doc.name, doc.mime))}`, "Content-Security-Policy": "sandbox; default-src 'none'", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" } });
 }
 export async function POST(req: Request, context: Context) {
   const access = await workflowAuth(req, route); if (access.response) return access.response;

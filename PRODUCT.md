@@ -8,6 +8,16 @@ The primary application addresses are `https://hadar.navyapp.com.br` and `https:
 
 The existing agency management app has separate Hadar and Insider instances. Each keeps its own branding, integrations and data. The client material form described below is enabled only for Insider.
 
+## Client review, identity and documents — both instances (9 December 2026)
+
+In Clientes → Tráfego e relacionamento, users with client editing permission can select individual clients or all clients shown by the current search, then confirm a review status for the selection. Changing the search clears the selection. A batch accepts up to 500 clients. Applying a status records today's review date; Reiniciar conferência returns the selected clients to Não informado and clears their review date. Observations, channels, payment information, attachments and existing review history remain intact. The batch is atomic: if any selected client's operations version has changed or the client is no longer active, none of the changes apply; reload the table and select again.
+
+The wide tracking table scrolls inside its own region. Its synchronized horizontal scrollbar and left/right arrow controls sit below the table, so columns remain reachable while rows scroll. Clicking a client name opens the existing client details instead of editing the name inline. Client avatars in the client list and detail header provide a shortcut to Identidade Visual.
+
+Logo upload, replacement and removal stay on the current detail tab and show local progress, success or error feedback. The browser prepares supported images before upload: originals may be up to 8 MB, with a prepared payload of at most 2 MB; SVG and HEIC originals must be at most 2 MB. Large raster images are resized to at most 1600 pixels on their longest edge and converted when needed. A successful upload returns a versioned logo URL and updates the open client's avatar and list entry locally without reloading the whole client list. Existing client editing permissions still govern changes.
+
+Arquivos e documentos offers Baixar for stored uploads. Recognized Google Drive file links use the provider's direct download route; Google Docs, Sheets and Slides links export PDF, XLSX and PPTX respectively. Other supported external links offer Abrir original. Provider sign-in and file permissions continue to apply; the app does not bypass them or fetch arbitrary external links with server credentials. These workflow improvements extend the existing Navy interface on both instances without changing their identities, data isolation or permissions.
+
 ## Service contracts — Navy only (9 December 2026)
 
 The sidebar group above Pipeline, Clients and Services is called Comercial. Services opens with a per-service view: category, customers, monthly forecast, contract duration and dates. Existing recurring and one-off workflows remain available. Categories may be entered freely; existing records have a display suggestion derived from their service name or advertising channels until explicitly categorized.

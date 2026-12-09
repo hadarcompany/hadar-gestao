@@ -5,14 +5,15 @@ import { ChevronLeft, ChevronRight, ExternalLink, Files } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { InlineCell, InlineField } from "@/components/ui/inline-cell";
 import { canEdit } from "@/lib/permissions";
-import { clearLookups, lookupJson } from "@/lib/lookup-client";
+import { lookupJson } from "@/lib/lookup-client";
 import { Modal } from "@/components/ui/modal";
 import { DocumentsPanel } from "@/components/clients/documents-panel";
-import { apiJson, fieldClass, buttonClass, ErrorNotice, Field } from "@/components/workflows/controls";
+import { apiJson, fieldClass, buttonClass, primaryClass, ErrorNotice, Field } from "@/components/workflows/controls";
 import { AD_CHANNELS, REVIEW_STATUSES, operationFields, operationReviewState, safeOperationLink, selectedChannels, type OperationFields } from "@/lib/client-operations";
 import { ReviewStatusPicker } from "@/components/clients/review-status-picker";
 import { InlineDateCalendar } from "@/components/ui/inline-date-calendar";
 import { formatDateBR } from "@/lib/dates";
+import styles from "./operations-table.module.css";
 
 interface Operation {
   fields: OperationFields;
@@ -54,15 +55,18 @@ function Channels({ value }: { value: string }) {
   return selected.length ? <span className="flex flex-wrap gap-1">{selected.map(channel => <span key={channel} className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-900">{channel}</span>)}</span> : <>—</>;
 }
 
-export function OperationsTable() {
+export function OperationsTable({ onOpenClient }: { onOpenClient: (id: string) => void }) {
   const { user } = useAuth();
   const [rows, setRows] = useState<Row[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState("");
   const [search, setSearch] = useState(""), [busy, setBusy] = useState("");
   const [owner, setOwner] = useState(""), [users, setUsers] = useState<{ id: string; name: string }[]>([]);
   const [history, setHistory] = useState<ReviewHistory[] | null>(null), [documents, setDocuments] = useState<Row | null>(null), [notice, setNotice] = useState("");
   const revision = useRef(0), pending = useRef(false), mounted = useRef(false);
-  const tableRegion = useRef<HTMLDivElement>(null), topScroll = useRef<HTMLDivElement>(null), table = useRef<HTMLTableElement>(null);
-  const [tableWidth, setTableWidth] = useState(3000);
+  const tableRegion = useRef<HTMLDivElement>(null), selectAll = useRef<HTMLInputElement>(null);
+  const bottomScroll = useRef<HTMLDivElement>(null), table = useRef<HTMLTableElement>(null);
+  const [scrollWidth, setScrollWidth] = useState(3040);
+  const [selected, setSelected] = useState<Set<string>>(new Set()), [bulkStatus, setBulkStatus] = useState("");
+  const [bulkConfirm, setBulkConfirm] = useState<{ clients: { id: string; version: number }[]; reviewStatus: string } | null>(null);
   const editable = !!user && canEdit(user, "clientes");
 
   async function load() {
@@ -81,17 +85,31 @@ export function OperationsTable() {
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60000);
     return () => { mounted.current = false; ++revision.current; clearInterval(timer); };
   }, []);
+  useEffect(() => { if (selectAll.current) selectAll.current.indeterminate = selected.size > 0 && selected.size < visible.length; });
   useEffect(() => {
-    if (!table.current || !tableRegion.current) return;
-    const resize = new ResizeObserver(() => setTableWidth((table.current?.scrollWidth || 3000) - (tableRegion.current?.clientWidth || 0) + (topScroll.current?.clientWidth || 0)));
-    resize.observe(table.current); resize.observe(tableRegion.current);
+    if (!table.current || !tableRegion.current || !bottomScroll.current) return;
+    const resize = new ResizeObserver(() => setScrollWidth((table.current?.scrollWidth || 3040) - (tableRegion.current?.clientWidth || 0) + (bottomScroll.current?.clientWidth || 0)));
+    resize.observe(table.current); resize.observe(tableRegion.current); resize.observe(bottomScroll.current);
     return () => resize.disconnect();
   }, [loading]);
-
-  function syncScroll(source: "top" | "table") {
-    const from = source === "top" ? topScroll.current : tableRegion.current;
-    const to = source === "top" ? tableRegion.current : topScroll.current;
+  function syncScroll(source: "table" | "bottom") {
+    const from = source === "table" ? tableRegion.current : bottomScroll.current;
+    const to = source === "table" ? bottomScroll.current : tableRegion.current;
     if (from && to && Math.abs(to.scrollLeft - from.scrollLeft) > 1) to.scrollLeft = from.scrollLeft;
+  }
+
+  async function saveBulk() {
+    if (!bulkConfirm || pending.current) return;
+    pending.current = true; ++revision.current; setBusy("bulk"); setError(""); setNotice("");
+    try {
+      const result = await apiJson("/api/clients/operations", "PATCH", { action: "review-status", ...bulkConfirm });
+      const updated = new Map<string, Operation>(result.operations.map((operation: Operation & { clientId: string }) => [operation.clientId, operation]));
+      if (!mounted.current) return;
+      setRows(previous => previous.map(row => updated.has(row.id) ? { ...row, operations: updated.get(row.id)! } : row));
+      setNotice(bulkConfirm.reviewStatus ? `Status aplicado a ${result.updated} cliente(s).` : `Conferência reiniciada para ${result.updated} cliente(s). Os demais dados e o histórico foram preservados.`);
+      setSelected(new Set()); setBulkConfirm(null);
+    } catch (failure) { if (mounted.current) { setError((failure as Error).message); setBulkConfirm(null); } }
+    finally { pending.current = false; if (mounted.current) setBusy(""); }
   }
 
   async function save(row: Row, fields: Partial<OperationFields>) {
@@ -134,7 +152,7 @@ export function OperationsTable() {
   return <section className="space-y-4">
     <div><h2 className="text-lg font-semibold">Acompanhamento de tráfego</h2><p className="mt-1 text-sm text-gray-600">Selecione o status para registrar a conferência. A data pode ser ajustada pelo calendário.</p></div>
     <div className="flex flex-wrap items-end gap-4">
-      <Field label="Buscar cliente"><input className={fieldClass} value={search} onChange={e => setSearch(e.target.value)} placeholder="Nome do cliente" /></Field>
+      <Field label="Buscar cliente"><input className={fieldClass} value={search} onChange={e => { setSearch(e.target.value); setSelected(new Set()); }} placeholder="Nome do cliente" /></Field>
       {user?.role === "ADMIN" && <div className="flex flex-wrap items-end gap-2"><Field label="Responsável pelo relacionamento"><select className={fieldClass} value={owner} onChange={e => setOwner(e.target.value)}><option value="">Padrão da agência</option>{users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field><button className={buttonClass} disabled={!owner || !!busy} onClick={async () => {
         if (pending.current) return;
         pending.current = true; ++revision.current; setBusy("owner"); setError("");
@@ -142,29 +160,26 @@ export function OperationsTable() {
         catch (e) { setError((e as Error).message); } finally { pending.current = false; setBusy(""); }
       }}>Salvar responsável</button></div>}
     </div>
+    {editable && !loading && <div className="flex flex-wrap items-end gap-3 rounded-lg bg-gray-50 p-3">
+      <p className="self-center text-sm text-gray-700" role="status">{selected.size} cliente(s) selecionado(s)</p>
+      <Field label="Status dos selecionados"><select className={fieldClass} value={bulkStatus} onChange={e => setBulkStatus(e.target.value)} disabled={!!busy}><option value="">Não informado — reiniciar conferência</option>{REVIEW_STATUSES.map(status => <option key={status.value} value={status.value}>{status.label}</option>)}</select></Field>
+      <button type="button" className={primaryClass} disabled={!selected.size || !!busy} onClick={() => setBulkConfirm({ clients: rows.filter(row => selected.has(row.id)).map(row => ({ id: row.id, version: row.operations?.version || 0 })), reviewStatus: bulkStatus })}>{busy === "bulk" ? "Aplicando…" : bulkStatus ? "Aplicar status" : "Reiniciar conferência"}</button>
+      {!!selected.size && <button type="button" className={buttonClass} disabled={!!busy} onClick={() => setSelected(new Set())}>Limpar seleção</button>}
+    </div>}
     <ErrorNotice error={error} />
     {error && <button type="button" className={buttonClass} disabled={!!busy} onClick={() => void load()}>Recarregar dados</button>}
     {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
     {loading ? <p role="status" className="py-12 text-sm text-gray-600">Carregando acompanhamento…</p> : <div>
-      <div className="sticky top-14 z-30 border border-b-0 border-gray-200 bg-white px-2 py-2">
-        <div className="mb-1 flex items-center justify-between gap-2 text-xs text-gray-600"><p>Deslize a barra para ver as outras colunas.</p><div className="flex gap-1">
-          <button type="button" aria-label="Rolar colunas para a esquerda" className="rounded p-1 text-gray-700 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-accent" onClick={() => tableRegion.current?.scrollBy({ left: -400 })}><ChevronLeft size={16} /></button>
-          <button type="button" aria-label="Rolar colunas para a direita" className="rounded p-1 text-gray-700 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-accent" onClick={() => tableRegion.current?.scrollBy({ left: 400 })}><ChevronRight size={16} /></button>
-        </div></div>
-        <div ref={topScroll} role="region" aria-label="Rolagem horizontal das colunas" tabIndex={0} onScroll={() => syncScroll("top")} className="h-5 overflow-x-scroll overflow-y-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><div aria-hidden="true" style={{ width: tableWidth, height: 1 }} /></div>
-      </div>
-      <div ref={tableRegion} role="region" aria-label="Acompanhamento dos clientes" tabIndex={0} onScroll={() => syncScroll("table")} className="max-h-[65vh] overflow-auto rounded-b-xl border border-gray-200 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-      <table ref={table} className="w-full min-w-[3000px] border-separate border-spacing-0 text-left text-sm">
+      <div ref={tableRegion} role="region" aria-label="Acompanhamento dos clientes" tabIndex={0} onScroll={() => syncScroll("table")} className={`${styles.tableRegion} max-h-[65vh] overflow-auto rounded-xl border border-gray-200 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent`}>
+      <table ref={table} className="w-full min-w-[3040px] border-separate border-spacing-0 text-left text-sm">
         <caption className="sr-only">Conferência por cliente. As colunas seguem o acompanhamento do Monday. A situação dos serviços é calculada a partir do Financeiro e Asaas.</caption>
-        <thead className="text-xs text-gray-700"><tr>{headings.map((label, index) => <th key={label} scope="col" className={`sticky top-0 z-10 border-b border-r border-gray-200 bg-gray-50 px-3 py-3 font-semibold ${index === 0 ? "md:left-0 md:z-30 w-52 min-w-52" : index === 1 ? "w-56 min-w-56" : "min-w-36"}`}>{label}</th>)}</tr></thead>
+        <thead className="text-xs text-gray-700"><tr>{editable && <th scope="col" className="sticky top-0 left-0 z-40 w-10 min-w-10 border-b border-r border-gray-200 bg-gray-50 p-3"><input ref={selectAll} type="checkbox" aria-label={`Selecionar todos os ${visible.length} clientes exibidos`} checked={visible.length > 0 && visible.every(row => selected.has(row.id))} disabled={!visible.length || !!busy} onChange={e => setSelected(e.target.checked ? new Set(visible.map(row => row.id)) : new Set())} className="h-4 w-4 accent-accent" /></th>}{headings.map((label, index) => <th key={label} scope="col" className={`sticky top-0 z-10 border-b border-r border-gray-200 bg-gray-50 px-3 py-3 font-semibold ${index === 0 ? `${editable ? "md:left-10" : "md:left-0"} md:z-30 w-52 min-w-52` : index === 1 ? "w-56 min-w-56" : "min-w-36"}`}>{label}</th>)}</tr></thead>
         <tbody>{visible.map(row => {
           const f = operationFields(row.operations?.fields), review = operationReviewState(row.operations);
           const operation = row.operations;
           return <tr key={row.id} className="group hover:bg-gray-50 [&>td]:border-b [&>th]:border-b [&>th]:border-gray-100 [&>td]:border-gray-100">
-            <th scope="row" className={`${cellClass} md:sticky md:left-0 md:z-20 w-52 min-w-52 bg-white font-medium group-hover:bg-gray-50`}><InlineField label={`Nome do cliente — ${row.name}`} value={row.name} display={row.name} editable={editable && !busy} required maxLength={200} onSave={async name => {
-              const client = await apiJson(`/api/clients/${row.id}`, "PATCH", { name: name.trim() });
-              ++revision.current; setRows(previous => previous.map(item => item.id === row.id ? { ...item, name: client.name } : item)); clearLookups();
-            }} /></th>
+            {editable && <td className={`${cellClass} sticky left-0 z-30 w-10 min-w-10 bg-white group-hover:bg-gray-50`}><input type="checkbox" aria-label={`Selecionar ${row.name}`} checked={selected.has(row.id)} disabled={!!busy} onChange={e => setSelected(previous => { const next = new Set(previous); e.target.checked ? next.add(row.id) : next.delete(row.id); return next; })} className="h-4 w-4 accent-accent" /></td>}
+            <th scope="row" className={`${cellClass} md:sticky ${editable ? "md:left-10" : "md:left-0"} md:z-20 w-52 min-w-52 bg-white font-medium group-hover:bg-gray-50`}><button type="button" className="text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" aria-label={`Abrir cliente ${row.name}`} onClick={() => onOpenClient(row.id)}>{row.name}</button></th>
             <td className={`${cellClass} w-56 min-w-56 bg-white group-hover:bg-gray-50`}>
               <ReviewStatusPicker value={review.reviewStatus} clientName={row.name} editable={editable} disabled={!!busy} onSave={reviewStatus => save(row, { reviewStatus })} />
             </td>
@@ -193,8 +208,11 @@ export function OperationsTable() {
         })}</tbody>
       </table>
       {!visible.length && <p className="p-8 text-sm text-gray-600">{rows.length ? "Nenhum cliente neste filtro." : "Nenhum cliente ativo para acompanhar."}</p>}
-    </div></div>}
+    </div><div className="rounded-b-lg border border-gray-200 bg-white px-2 pb-1 pt-2"><div className="flex items-center justify-between gap-3 text-xs text-gray-600"><p>Deslize a barra abaixo para ver as outras colunas.</p><div className="flex gap-1"><button type="button" aria-label="Rolar colunas para a esquerda" className={buttonClass} onClick={() => tableRegion.current?.scrollBy({ left: -400 })}><ChevronLeft size={16}/></button><button type="button" aria-label="Rolar colunas para a direita" className={buttonClass} onClick={() => tableRegion.current?.scrollBy({ left: 400 })}><ChevronRight size={16}/></button></div></div><div ref={bottomScroll} role="region" aria-label="Rolagem horizontal das colunas" tabIndex={0} onScroll={() => syncScroll("bottom")} className="h-5 overflow-x-scroll overflow-y-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><div aria-hidden="true" style={{ width: scrollWidth, height: 1 }}/></div></div></div>}
     <p className="text-xs text-gray-600">Créditos e Situação Ads referem-se à verba dos anúncios. Situação Serv. vem do Financeiro / Asaas. O status e a data permanecem salvos até você alterá-los.</p>
+    <Modal open={!!bulkConfirm} onClose={() => { if (!busy) setBulkConfirm(null); }} title={bulkConfirm?.reviewStatus ? "Alterar status dos selecionados" : "Reiniciar conferência"}>
+      <div className="space-y-4"><p className="text-sm text-gray-700">{bulkConfirm?.reviewStatus ? `Aplicar “${REVIEW_STATUSES.find(status => status.value === bulkConfirm.reviewStatus)?.label}” a ${bulkConfirm.clients.length} cliente(s), com a data de hoje?` : `Voltar ${bulkConfirm?.clients.length || 0} cliente(s) para “Não informado” e limpar a data de conferência?`}</p><p className="text-sm text-gray-600">Observações, canais, pagamentos, anexos e histórico de conferências serão mantidos.</p><div className="flex flex-wrap justify-end gap-2"><button type="button" className={buttonClass} disabled={!!busy} onClick={() => setBulkConfirm(null)}>Cancelar</button><button type="button" className={primaryClass} disabled={!!busy} onClick={() => void saveBulk()}>{busy === "bulk" ? "Aplicando…" : "Confirmar alteração"}</button></div></div>
+    </Modal>
 
     <Modal open={!!documents} onClose={() => { setDocuments(null); void load(); }} title={`Arquivos — ${documents?.name || "Cliente"}`}>{documents && <DocumentsPanel clientId={documents.id} />}</Modal>
     <Modal open={history !== null} onClose={() => setHistory(null)} title="Histórico de conferências"><div className="space-y-3">{history?.length ? history.map(item => <div key={item.id} className="border-b border-gray-100 pb-3 text-sm"><p className="font-medium">{REVIEW_STATUSES.find(status => status.value === item.snapshot.reviewStatus)?.label || "Conferido"} · {formatDateBR(item.snapshot.reviewDate || item.cycle)}</p><p className="text-gray-600">{item.checkedBy} · {dateBR(item.checkedAt)}</p><p className="mt-1 whitespace-pre-wrap">{item.snapshot.observation || "Conferência registrada."}</p></div>) : <p className="text-sm text-gray-600">Nenhuma conferência registrada.</p>}</div></Modal>
