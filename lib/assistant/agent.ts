@@ -29,7 +29,9 @@ Use texto simples e listas curtas. Não mostre JSON ou códigos internos na resp
   let mutationCount = 0;
   try {
     for (let round = 0; round < 7 && Date.now() < deadline; round++) {
-      const response = await dependencies.call(messages, system, tools);
+      // PDFs e comandos com várias tarefas podem ultrapassar 35s em uma rodada.
+      // Não há reenvio automático; preservamos as ações e o limite total de 120s.
+      const response = await dependencies.call(messages, system, tools, undefined, undefined, undefined, { timeoutMs: 90000, deadline });
       reply.usage!.inputTokens += response.usage?.input_tokens || 0;
       reply.usage!.outputTokens += response.usage?.output_tokens || 0;
       const calls = response.content.filter((block) => block.type === "tool_use");

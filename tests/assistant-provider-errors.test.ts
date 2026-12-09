@@ -5,6 +5,51 @@ import { claudeProviderError } from "../lib/assistant/provider-errors";
 import { AssistantError } from "../lib/assistant/types";
 
 const workspaceError = "This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header with the ID of the workspace to use. Add the header, or use an API key that is scoped to a workspace.";
+const config = { apiKey: "fictitious-key", model: "claude-sonnet-4-6" };
+
+test("comandos podem aguardar 90s sem ultrapassar o prazo total; teste de conexão mantém 35s", async (context) => {
+  const timeouts: number[] = [];
+  context.mock.method(Date, "now", () => 100000);
+  context.mock.method(AbortSignal, "timeout", (ms: number) => { timeouts.push(ms); return new AbortController().signal; });
+  const fetcher: typeof fetch = async () => Response.json({ content: [{ type: "text", text: "OK" }] });
+  await callClaude([], "Teste", [], fetcher, config);
+  await callClaude([], "Teste", [], fetcher, config, 2048, { timeoutMs: 90000, deadline: 220000 });
+  await callClaude([], "Teste", [], fetcher, config, 2048, { timeoutMs: 90000, deadline: 112345 });
+  assert.deepEqual(timeouts, [35000, 90000, 12345]);
+  let calls = 0;
+  await assert.rejects(() => callClaude([], "Teste", [], async () => { calls++; throw Error("Não deveria chamar"); }, config, 2048, { deadline: 99999 }), (error: unknown) => error instanceof AssistantError && error.code === "PROVIDER_TIMEOUT");
+  assert.equal(calls, 0);
+});
+
+test("demora e falha de rede são distintas, sem expor detalhes nem repetir a solicitação", async () => {
+  for (const [failure, code, status] of [
+    [new DOMException("SECRET_PRIVATE_FILE_CONTENT", "TimeoutError"), "PROVIDER_TIMEOUT", 504],
+    [new TypeError("SECRET_PRIVATE_FILE_CONTENT"), "PROVIDER_CONNECTION_ERROR", 502],
+  ] as const) {
+    let calls = 0;
+    await assert.rejects(() => callClaude([], "Teste", [], async () => { calls++; throw failure; }, config), (error: unknown) => error instanceof AssistantError && error.code === code && error.status === status && !error.message.includes("SECRET_PRIVATE_FILE_CONTENT"));
+    assert.equal(calls, 1);
+  }
+});
+
+test("o prazo continua valendo quando os cabeçalhos chegaram mas o corpo ainda não", async (context) => {
+  const controller = new AbortController();
+  context.mock.method(AbortSignal, "timeout", () => controller.signal);
+  let calls = 0;
+  await assert.rejects(() => callClaude([], "Teste", [], async (_url, options) => {
+    calls++;
+    assert.equal(options?.signal, controller.signal);
+    const response = new Response();
+    response.json = async () => { controller.abort(new DOMException("Tempo esgotado", "TimeoutError")); throw controller.signal.reason; };
+    return response;
+  }, config), (error: unknown) => error instanceof AssistantError && error.code === "PROVIDER_TIMEOUT");
+  assert.equal(calls, 1);
+});
+
+test("JSON inválido não é confundido com falha de conexão", async () => {
+  for (const value of ["invalid JSON", "null", "{}"])
+    await assert.rejects(() => callClaude([], "Teste", [], async () => new Response(value), config), (error: unknown) => error instanceof AssistantError && error.code === "INVALID_RESPONSE");
+});
 
 test("a recusa real da chave pessoal é diagnosticada mesmo com anexos, sem repetir chamadas", async () => {
   let calls = 0;

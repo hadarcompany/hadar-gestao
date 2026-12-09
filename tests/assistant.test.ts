@@ -142,3 +142,28 @@ test("modo de revisão nunca executa alteração e falha posterior preserva resu
   assert.equal(reply.actions[0].status, "PENDING");
   assert.ok(reply.text.includes("Claude indisponível"));
 });
+
+test("demora após uma criação preserva a tarefa concluída sem repetir a execução", async () => {
+  let calls = 0;
+  let executions = 0;
+  let deadline: number | undefined;
+  const reply = await runAssistant("run-timeout", admin, [{ role: "user", content: "Crie uma tarefa" }], true, {
+    call: async (_messages, _system, _tools, _fetch, _config, _tokens, timing) => {
+      assert.equal(timing?.timeoutMs, 90000);
+      if (++calls > 1) {
+        assert.equal(timing?.deadline, deadline);
+        throw new AssistantError("O Claude demorou além do tempo permitido para responder.", 504, "PROVIDER_TIMEOUT");
+      }
+      deadline = timing?.deadline;
+      assert.ok(deadline && deadline <= Date.now() + 120000);
+      return { content: [{ type: "tool_use", id: "tool-1", name: "criar_tarefa", input: { title: "Editar vídeo" } }], stop_reason: "tool_use", usage: { input_tokens: 0, output_tokens: 0 } };
+    },
+    prepare: async (_run, _auth, name, input) => ({ id: "action-timeout", name, label: "Criar tarefa", input: input as Record<string, unknown>, status: "PENDING" }),
+    execute: async () => { executions++; return { id: "action-timeout", name: "criar_tarefa", label: "Criar tarefa", input: {}, status: "COMPLETED", result: { id: "task-created" } }; },
+    query: async () => ({ dados: [] }),
+  });
+  assert.equal(calls, 2);
+  assert.equal(executions, 1);
+  assert.equal(reply.actions[0].status, "COMPLETED");
+  assert.ok(reply.text.includes("demorou") && reply.text.includes("executado"));
+});
