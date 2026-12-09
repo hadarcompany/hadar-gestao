@@ -11,7 +11,7 @@ import { canAccessApi, hasGlobalTaskAccess, validMutationOrigin } from "../lib/a
 import { guardApiRequest } from "../lib/api-guard";
 import { createLoginLimiter, parseLogin } from "../lib/login-security";
 import { CLIENT_FIELDS, TASK_FIELDS, pickWritableFields } from "../lib/security-input";
-import { publicOrigin } from "../lib/public-url";
+import { primaryPageRedirect, publicOrigin } from "../lib/public-url";
 import { trialExpired, trialDenial } from "../lib/instance-trial";
 import { isPublicLegalPage } from "../lib/public-legal";
 
@@ -59,7 +59,7 @@ test("avisos públicos não exigem sessão ou teste ativo e não liberam APIs ou
     "@supabase/ssr": { createServerClient: () => { authCalls++; return { auth: { getClaims: async () => ({ data: { claims: null } }) } }; } },
     "./lib/public-legal": { isPublicLegalPage },
     "./lib/instance-trial": { trialDenial },
-    "./lib/public-url": { publicOrigin },
+    "./lib/public-url": { publicOrigin, primaryPageRedirect },
   }).middleware;
   const expiry = "2026-01-01T00:00:00Z";
   for (const path of ["/privacidade", "/exclusao-de-dados"]) {

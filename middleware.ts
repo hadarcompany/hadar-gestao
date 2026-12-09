@@ -1,10 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { publicOrigin } from "./lib/public-url";
+import { primaryPageRedirect, publicOrigin } from "./lib/public-url";
 import { trialDenial } from "./lib/instance-trial";
 import { isPublicLegalPage } from "./lib/public-legal";
 
 export async function middleware(request: NextRequest) {
+  const primary = primaryPageRedirect(request.url, request.method);
+  if (primary) return NextResponse.redirect(primary, 307);
   // Public product metadata contains no account or business data.
   if (request.nextUrl.pathname === "/manifest.webmanifest" && ["GET", "HEAD"].includes(request.method)) return NextResponse.next();
   // Static notices must remain readable without an account or an active trial.
