@@ -187,7 +187,7 @@ As rampas OKLCH do sidecar são amostras calculadas para o painel de documentaç
 **Display Font:** Outfit, com Inter e sans-serif como fallback.
 **Body Font:** Inter, com sans-serif como fallback.
 
-Outfit retoma a geometria arredondada da marca em títulos, sem tentar reproduzir o logotipo. Inter sustenta formulários, tabelas, navegação e texto operacional. Ambas são carregadas por `next/font/google` em `app/layout.tsx`; Outfit é aplicado aos elementos h1–h3 apenas em Hadar.
+Outfit retoma a geometria arredondada da marca em títulos, sem tentar reproduzir o logotipo. Inter sustenta formulários, tabelas, navegação e texto operacional. Ambas são carregadas por `next/font/google` em `app/layout.tsx`; Outfit é aplicado aos elementos h1–h3 sob a apresentação Navy nas duas operações.
 
 ### Hierarchy
 
@@ -271,7 +271,7 @@ A sidebar permanece Noite nos dois temas. Item atual usa Violeta Navy e branco, 
 
 ### Theme control
 
-O botão de tema tem ícone de lua/sol (16px), altura mínima (40px), raio `lg`, borda, preenchimento (8px 12px) e o foco global de Hadar com contorno (2px), deslocado (3px), violeta no claro e lilás no escuro. O rótulo descreve a próxima ação: “Modo claro” ou “Modo escuro”. A preferência `navy-theme` é salva por navegador; sem preferência válida, a inicialização usa o modo claro, mesmo se o sistema estiver escuro. Uma escolha salva tem prioridade. Este controle existe somente em Hadar.
+O botão de tema tem ícone de lua/sol (16px), altura mínima (40px), raio `lg`, borda, preenchimento (8px 12px) e o foco global da apresentação Navy com contorno (2px), deslocado (3px), violeta no claro e lilás no escuro. O rótulo descreve a próxima ação: “Modo claro” ou “Modo escuro”. A preferência `navy-theme` é salva por navegador; sem preferência válida, a inicialização usa o modo claro, mesmo se o sistema estiver escuro. Uma escolha salva tem prioridade. Este controle existe nas duas operações sob a apresentação Navy.
 
 ### Loading
 
