@@ -119,6 +119,7 @@ export function Sidebar() {
 
     return NAV_CATEGORIES.map((cat) => ({
       ...cat,
+      label: brand === "hadar" && cat.id === "clientes" ? "Comercial" : cat.label,
       items: cat.items.filter((item) => {
         if (isAdmin) return true;
         if (item.href === "/tarefas-recorrentes") return ["tarefas", "meu-trabalho", "calendario"].some(key => ["view", "edit"].includes(perms[key]));
@@ -127,7 +128,7 @@ export function Sidebar() {
         return level !== "none";
       }),
     })).filter((cat) => cat.items.length > 0);
-  }, [user]);
+  }, [user, brand]);
 
   const activeCategoryId = useMemo(() => {
     for (const cat of visibleCategories) {

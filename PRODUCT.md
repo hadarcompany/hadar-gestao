@@ -2,6 +2,14 @@
 
 The existing agency management app has separate Hadar and Insider instances. Each keeps its own branding, integrations and data. The client material form described below is enabled only for Insider.
 
+## Service contracts — Navy only (9 December 2026)
+
+The sidebar group above Pipeline, Clients and Services is called Comercial. Services opens with a per-service view: category, customers, monthly forecast, contract duration and dates. Existing recurring and one-off workflows remain available. Categories may be entered freely; existing records have a display suggestion derived from their service name or advertising channels until explicitly categorized.
+
+The quick contract form accepts a customer name, monthly fee, number of months, service category and a start date defaulting to today. It reuses a uniquely matching existing customer and saves a new customer and contract atomically otherwise. It does not initiate onboarding, emit Asaas charges or run client automations. It requires edit permissions for services, clients and finance. Request identifiers prevent a repeated quick submission from creating another contract.
+
+The monthly view is a forecast of contracted fees, not confirmed revenue. A fixed-term contract contributes exactly N full monthly fees starting in its start month; there is no daily proration. Calendar end dates clamp to the last valid day of short months. Confirmed Asaas receipts remain separate because client-level charges cannot be attributed to a particular service without an explicit allocation. Monetary sums use integer cents. Insider is not deployed in this release.
+
 Clients use a private, per-client link without creating an account. They identify what the marketing team should do, indicate whether editing is needed, and attach original photos or videos. The task belongs to the client identified by the link. Editing required assigns Guilherme Vinhal; ready material assigns Daniela Máximo. This is the user's latest routing rule and replaces the earlier unassigned rule.
 
 Gabriel is the administrator who creates, copies and deactivates these links in the existing client detail view. Task access continues to follow the existing team permissions. The form creates requests, not social publications.

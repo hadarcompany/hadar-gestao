@@ -868,6 +868,7 @@ model Service {
   id                String      @id @default(cuid())
   type              ServiceType
   name              String?
+  category          String?
   contractMonths    Int?
   monthlyValue      Float?
   startDate         DateTime?
