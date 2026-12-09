@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { atLocal, localDay, nextOccurrence, type Recurrence } from "./schedule";
 import { Prisma } from "@prisma/client";
 import { labelAssignment, notifyLabelAssignment } from "./label-assignment";
+import { cancelledTaskBlocksRecurrence } from "./recurring-tasks";
 
 type Config = { recurrence: Recurrence | null; leadMinutes: number | null; dueTime: string };
 // Ask PostgreSQL only for eligible work. Completed reminders are excluded in SQL,
@@ -10,7 +11,7 @@ async function creationCandidates(now: Date) {
   return prisma.$queryRaw<{ id: string; seedTaskId: string }[]>`
     SELECT r.id, r."seedTaskId" FROM workflow_task_rules r
     JOIN tasks t ON t.id=r."latestTaskId"
-    WHERE r.enabled AND t.status <> 'CANCELLED' AND (
+    WHERE r.enabled AND (t.status <> 'CANCELLED' OR r.config->'recurrence'->>'mode' IN ('weekly','monthly')) AND (
       r."nextAt" <= ${now}
       OR (r."nextAt" IS NULL AND r.config->'recurrence'->>'mode'='afterCompletion' AND t.status='COMPLETED' AND t."completedAt" IS NOT NULL)
       OR ((r.config->>'leadMinutes')::int > 0 AND (
@@ -43,7 +44,7 @@ export async function runWorkflowWorker(now = new Date()) {
       const config = rule.config as unknown as Config;
       if (!config.recurrence) return 0;
       const task = await tx.task.findUnique({ where: { id: rule.latestTaskId }, include: { assignees: true } });
-      if (!task || task.status === "CANCELLED") return 0;
+      if (!task || cancelledTaskBlocksRecurrence(config.recurrence, task.status)) return 0;
       let nextAt = rule.nextAt;
       if (!nextAt && config.recurrence.mode === "afterCompletion" && task.status === "COMPLETED") {
         nextAt = nextOccurrence(config.recurrence, now, task.completedAt);

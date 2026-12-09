@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadRouteModule } from "./helpers/route-module";
-import { recurrenceFrequency, recurrenceState, nextPlannedOccurrence } from "../lib/workflows/recurring-tasks";
+import { cancelledTaskBlocksRecurrence, defaultTaskRecurrence, recurrenceFrequency, recurrenceState, nextPlannedOccurrence } from "../lib/workflows/recurring-tasks";
 import { canVisitPage } from "../lib/page-access";
 import { guardApiRequest } from "../lib/api-guard";
 import { parseRecurrence, nextOccurrence, atLocal, localDay } from "../lib/workflows/schedule";
@@ -95,6 +95,58 @@ test("recurrence labels and page access distinguish paused, expired and completi
   assert.equal(recurrenceState({ ...base, recurrence: { ...recurrence, mode: "afterCompletion" } }, "2026-12-08"), "Aguarda conclusão");
   assert.equal(canVisitPage(personal as any, "/tarefas-recorrentes"), true);
   assert.equal(canVisitPage({ ...personal, permissions: {} } as any, "/tarefas-recorrentes"), false);
+});
+
+test("cancelar uma ocorrência não cancela a série semanal ou mensal; pausa e fim continuam válidos", () => {
+  const base = { recurrence, enabled: true, nextAt: "2026-12-11T12:00:00Z", taskStatus: "CANCELLED" };
+  assert.equal(recurrenceState(base, "2026-12-09"), "Ativa");
+  assert.equal(recurrenceState({ ...base, recurrence: { ...recurrence, mode: "monthly" } }, "2026-12-09"), "Ativa");
+  assert.equal(recurrenceState({ ...base, enabled: false }, "2026-12-09"), "Pausada");
+  assert.equal(recurrenceState({ ...base, recurrence: { ...recurrence, endDate: "2026-12-08" } }, "2026-12-09"), "Encerrada");
+  assert.equal(recurrenceState({ ...base, recurrence: { ...recurrence, mode: "afterCompletion" } }, "2026-12-09"), "Tarefa cancelada");
+  assert.equal(cancelledTaskBlocksRecurrence(recurrence, "CANCELLED"), false);
+});
+
+test("cadastro recorrente usa o dia da primeira tarefa sem deslocamento por fuso", () => {
+  const first = defaultTaskRecurrence("2026-12-09");
+  assert.deepEqual(first.days, [3]);
+  assert.equal(first.mode, "weekly");
+  assert.equal(defaultTaskRecurrence("2027-01-03").days[0], 0);
+  first.days.push(5);
+  assert.deepEqual(defaultTaskRecurrence("2026-12-09").days, [3]);
+});
+
+test("worker mantém histórico cancelado e gera uma única próxima ocorrência fixa", async () => {
+  const scheduled = atLocal("2026-12-11", "09:00");
+  let created = 0;
+  const runs = new Map<string, unknown>();
+  const rule = { id: "series", seedTaskId: "seed", latestTaskId: "cancelled", enabled: true, createdById: "admin", nextAt: scheduled, config: { recurrence: { ...recurrence, days: [1,3,5], time: "09:00" }, leadMinutes: null, dueTime: "09:00" } };
+  const cancelled = { id: "cancelled", title: "Revisar o tráfego pago", status: "CANCELLED", description: "Conferir campanhas", checklist: [], labelIds: [], tags: [], extraFields: {}, assignees: [{ userId: "tiago" }, { userId: "felipe" }] };
+  const tx = {
+    $queryRaw: async () => [{ locked: true }],
+    task: { findUnique: async () => cancelled, create: async ({data}: any) => { created++; assert.equal(data.status, undefined); assert.equal(data.dueDate.toISOString(), "2026-12-11T00:00:00.000Z"); assert.deepEqual(data.assignees.create.map((a: any) => a.userId), ["tiago", "felipe"]); return { ...data, id: "new-task" }; } },
+    workflowTaskRule: { findUnique: async () => rule, update: async ({data}: any) => Object.assign(rule, data) },
+    workflowRun: { findUnique: async ({where}: any) => runs.get(where.key), create: async ({data}: any) => { runs.set(data.key, data); return data; } },
+  };
+  const database = { $queryRaw: async (sql: TemplateStringsArray) => { const text = sql.join("?"); if (text.includes("SELECT r.id")) { assert.match(text, /IN \('weekly','monthly'\)/); return [{id:rule.id,seedTaskId:rule.seedTaskId}]; } return []; }, $transaction: async (fn: any) => fn(tx), workflowSetting: { upsert: async () => ({}) } };
+  const worker = loadRouteModule("lib/workflows/worker.ts", {
+    "@/lib/prisma": { prisma: database },
+    "./schedule": { atLocal, localDay, nextOccurrence },
+    "./recurring-tasks": { cancelledTaskBlocksRecurrence },
+    "./label-assignment": { labelAssignment: async () => null, notifyLabelAssignment: async () => {} },
+    "./client-events": { processCustomerQueue: async () => {} },
+  });
+  assert.equal((await worker.runWorkflowWorker(scheduled)).generated, 1);
+  assert.equal(cancelled.status, "CANCELLED");
+  assert.equal(rule.nextAt.toISOString(), "2026-12-14T12:00:00.000Z");
+  rule.nextAt = scheduled; rule.latestTaskId = cancelled.id;
+  assert.equal((await worker.runWorkflowWorker(scheduled)).generated, 0);
+  assert.equal(created, 1);
+  rule.enabled = false;
+  assert.equal((await worker.runWorkflowWorker(scheduled)).generated, 0);
+  rule.enabled = true; rule.config.recurrence.mode = "afterCompletion" as any;
+  assert.equal((await worker.runWorkflowWorker(scheduled)).generated, 0);
+  assert.equal(created, 1);
 });
 
 test("resume computes a future weekly occurrence without overwriting config and refuses an expired completion series", async () => {

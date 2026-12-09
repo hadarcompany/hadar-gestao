@@ -23,6 +23,8 @@ import { Plus, Trash2, GripVertical, ImagePlus, X } from "lucide-react";
 import { TaskCategoryField } from "@/components/tasks/task-category-field";
 import { TaskRecurrenceFields } from "@/components/tasks/task-recurrence-fields";
 import type { Recurrence } from "@/lib/workflows/schedule";
+import { localDay } from "@/lib/workflows/schedule";
+import { defaultTaskRecurrence } from "@/lib/workflows/recurring-tasks";
 
 interface User { id: string; name: string; email?: string | null; }
 interface Client { id: string; name: string; }
@@ -38,9 +40,10 @@ interface CreateTaskModalProps {
   initialPublishDate?: string;
   initialDueDate?: string;
   initialProjectId?: string;
+  recurringOnly?: boolean;
 }
 
-export function CreateTaskModal({ open, onClose, onCreated, users, clients, initialClientId, initialPublishDate, initialProjectId, initialDueDate }: CreateTaskModalProps) {
+export function CreateTaskModal({ open, onClose, onCreated, users, clients, initialClientId, initialPublishDate, initialProjectId, initialDueDate, recurringOnly = false }: CreateTaskModalProps) {
   const { areas } = useAreas();
   const [loading, setLoading] = useState(false);
   const [taskType, setTaskType] = useState<string>("");
@@ -94,16 +97,16 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
   // Reset on open
   useEffect(() => {
     if (open) {
-      setTaskType(""); setCategory(""); setRecurrence(null); setTitle(""); setClientId(initialClientId || ""); setAssigneeIds([]);
+      setTaskType(""); setCategory(""); setRecurrence(recurringOnly ? defaultTaskRecurrence(initialDueDate || localDay()) : null); setTitle(""); setClientId(initialClientId || ""); setAssigneeIds([]);
       setAssigneesTouched(false); setArea(""); setProjectId(initialProjectId || "");
-      setStatus("PENDING"); setPriority("MEDIUM"); setStartDate(""); setDueDate(initialDueDate || "");
+      setStatus("PENDING"); setPriority("MEDIUM"); setStartDate(""); setDueDate(initialDueDate || (recurringOnly ? localDay() : ""));
       setPublishDate(initialPublishDate || ""); setIsExtra(false);
       setDescription(""); setTags([]); setEstimatedTime(""); setChecklist([]);
       setExtraFields({}); setNewChecklistItem(""); setImages([]); setUploadError(null);
       imagesRef.current = []; dragDepth.current = 0; createdTaskId.current = null;
       setDraggingImages(false);
     }
-  }, [open, initialClientId, initialPublishDate, initialProjectId, initialDueDate]);
+  }, [open, initialClientId, initialPublishDate, initialProjectId, initialDueDate, recurringOnly]);
 
   useEffect(() => {
     if (!open) return;
@@ -162,6 +165,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
     setUploadError(null);
 
     try {
+      if (recurringOnly && !recurrence) throw new Error("Configure a frequência da tarefa recorrente.");
       if (recurrence && !dueDate) throw new Error("Informe a Data Entrega da primeira tarefa antes de ativar a repetição.");
       if (!createdTaskId.current) {
         const res = await fetch("/api/tasks", {
@@ -221,7 +225,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
   const suggestedByArea = !assigneesTouched && area && assigneeIds.length > 0;
 
   return (
-    <Modal open={open} onClose={() => { if (!submitting.current) onClose(); }} title="Criar Tarefa" size="xl">
+    <Modal open={open} onClose={() => { if (!submitting.current) onClose(); }} title={recurringOnly ? "Criar tarefa recorrente" : "Criar Tarefa"} size="xl">
       <div
         className="space-y-6"
         onDragEnter={(event) => {
@@ -340,7 +344,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
           <Input label="Data Início" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           <Input label="Data Entrega" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </div>
-        <TaskRecurrenceFields value={recurrence} onChange={setRecurrence} disabled={loading} />
+        <TaskRecurrenceFields value={recurrence} onChange={setRecurrence} disabled={loading} required={recurringOnly} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input

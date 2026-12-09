@@ -1,17 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Pencil, Play, RefreshCw, Repeat2, Search, Loader2 } from "lucide-react";
+import { Pause, Pencil, Play, Plus, RefreshCw, Repeat2, Search, Loader2 } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useAuth } from "@/contexts/auth-context";
+import { canEdit } from "@/lib/permissions";
+import { lookupJson } from "@/lib/lookup-client";
 import { TaskWorkflowPanel } from "@/components/tasks/task-workflow-panel";
 import { TaskLoading } from "@/components/tasks/task-loading";
-import { apiJson, buttonClass, fieldClass, ErrorNotice } from "@/components/workflows/controls";
+import { apiJson, buttonClass, primaryClass, fieldClass, ErrorNotice } from "@/components/workflows/controls";
 import { localDay } from "@/lib/workflows/schedule";
-import { recurrenceFrequency, recurrenceState, type RecurringTask } from "@/lib/workflows/recurring-tasks";
+import { cancelledTaskBlocksRecurrence, recurrenceFrequency, recurrenceState, type RecurringTask } from "@/lib/workflows/recurring-tasks";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const columns = "lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_auto]";
+const CreateTaskModal = dynamic(() => import("@/components/tasks/create-task-modal").then(module => module.CreateTaskModal), { ssr: false });
 
 export default function RecurringTasksPage() {
+  const { user } = useAuth();
+  const canCreate = !!user && (canEdit(user, "tarefas") || canEdit(user, "meu-trabalho"));
+  const [showCreate, setShowCreate] = useState(false), [creatingOptions, setCreatingOptions] = useState(false);
+  const [users, setUsers] = useState<{ id: string; name: string; email?: string | null }[]>([]);
+  const [clients, setClients] = useState<{ id: string; name: string }[]>([]);
   const [rules, setRules] = useState<RecurringTask[]>([]);
   const [loading, setLoading] = useState(true), [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
@@ -48,10 +58,22 @@ export default function RecurringTasksPage() {
     finally { setBusy(null); }
   }
 
+  async function openCreate() {
+    setCreatingOptions(true); setError(""); setNotice("");
+    try {
+      const [users, clients] = await Promise.all([lookupJson("/api/users"), lookupJson("/api/clients?view=lookup")]);
+      setUsers(users); setClients(clients); setShowCreate(true);
+    } catch (error) { setError(error instanceof Error ? error.message : "Não foi possível carregar as opções."); }
+    finally { setCreatingOptions(false); }
+  }
+
   return <div className="min-w-0 pb-10">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="text-xl font-bold text-gray-900">Tarefas recorrentes</h1><p className="mt-1 text-sm text-gray-600">Gerencie as repetições em um só lugar. Horários de Brasília.</p></div>
-      <button type="button" className={`${buttonClass} flex items-center gap-2`} disabled={refreshing || !!busy || !!editing} onClick={() => { setNotice(""); void load(); }}><RefreshCw size={15} aria-hidden="true" />Atualizar lista</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={`${buttonClass} flex items-center gap-2`} disabled={refreshing || !!busy || !!editing || creatingOptions} onClick={() => { setNotice(""); void load(); }}><RefreshCw size={15} aria-hidden="true" />Atualizar lista</button>
+        {canCreate && <button type="button" className={`${primaryClass} flex items-center gap-2`} disabled={creatingOptions || !!busy || !!editing} onClick={() => void openCreate()}>{creatingOptions ? <Loader2 size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}{creatingOptions ? "Carregando opções…" : "Nova tarefa recorrente"}</button>}
+      </div>
     </div>
     <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label className="text-sm font-medium text-gray-700">Buscar tarefa, cliente ou pessoa<div className="relative mt-1.5"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-gray-500" /><input className={`${fieldClass} pl-9`} value={search} onChange={e => setSearch(e.target.value)} placeholder="Digite para buscar" /></div></label>
@@ -70,10 +92,10 @@ export default function RecurringTasksPage() {
           <ul className="divide-y divide-gray-200">{visible.map(rule => {
             const state = recurrenceState(rule, today), open = editing === rule.id;
             const nextAt = rule.nextOccurrenceAt === undefined ? rule.nextAt : rule.nextOccurrenceAt;
-            const active = state === "Ativa", canResume = !rule.enabled && state !== "Encerrada" && rule.taskStatus !== "CANCELLED";
+            const active = state === "Ativa", canResume = !rule.enabled && state !== "Encerrada" && !cancelledTaskBlocksRecurrence(rule.recurrence, rule.taskStatus);
             return <li key={rule.id} className="px-4 py-4">
               <div className={`grid min-w-0 gap-4 sm:grid-cols-2 lg:items-start ${columns}`}>
-                <div className="min-w-0"><h2 className="break-words text-sm font-semibold text-gray-900">{rule.title}</h2><p className="mt-1 break-words text-xs text-gray-600">{rule.client?.name || "Sem cliente"}</p><span className={`mt-2 inline-block rounded-md px-2 py-1 text-xs font-medium ${active ? "bg-emerald-100 text-emerald-900" : state === "Pausada" ? "bg-amber-100 text-amber-900" : "bg-gray-100 text-gray-700"}`}>{state}</span></div>
+                <div className="min-w-0"><h2 className="break-words text-sm font-semibold text-gray-900">{rule.title}</h2><p className="mt-1 break-words text-xs text-gray-600">{rule.client?.name || "Sem cliente"}</p><span className={`mt-2 inline-block rounded-md px-2 py-1 text-xs font-medium ${active ? "bg-emerald-100 text-emerald-900" : state === "Pausada" ? "bg-amber-100 text-amber-900" : "bg-gray-100 text-gray-700"}`}>{state}</span>{active && rule.taskStatus === "CANCELLED" && <p className="mt-2 text-xs text-gray-600">Ocorrência anterior cancelada. As próximas continuam programadas.</p>}</div>
                 <div className="min-w-0"><p className="mb-1 text-xs font-semibold text-gray-600 lg:sr-only">Responsáveis</p><p className="break-words text-sm text-gray-800">{rule.assignees.map(person => person.name).join(", ") || "Sem responsável"}</p></div>
                 <div className="min-w-0"><p className="mb-1 text-xs font-semibold text-gray-600 lg:sr-only">Frequência</p><p className="text-sm text-gray-800">{recurrenceFrequency(rule.recurrence)}</p><p className="mt-1 text-xs text-gray-600">Às {rule.recurrence.time}{rule.recurrence.endDate ? ` · até ${rule.recurrence.endDate.split("-").reverse().join("/")}` : " · sem data final"}</p></div>
                 <div><p className="mb-1 text-xs font-semibold text-gray-600 lg:sr-only">Próxima ocorrência</p><p className="text-sm text-gray-800">{active && nextAt ? <time dateTime={nextAt}>{dateTime(nextAt)}</time> : state === "Pausada" ? "Retome para reagendar" : state === "Aguarda conclusão" ? "Após a conclusão" : "Sem próxima repetição"}</p>{active && rule.nextAlreadyCreated && <p className="mt-1 text-xs text-gray-600">Tarefa já criada{rule.nextAt && rule.nextAt !== nextAt ? <><br />Nova tarefa: {dateTime(rule.nextAt)}</> : null}</p>}</div>
@@ -85,7 +107,8 @@ export default function RecurringTasksPage() {
             </li>;
           })}</ul>
         </div>}
-      <p className="mt-4 max-w-3xl text-xs leading-relaxed text-gray-600">Pausar interrompe a criação de novas ocorrências e os lembretes da série. As tarefas já criadas continuam disponíveis. As próximas ocorrências usam os responsáveis da tarefa mais recente, respeitando as automações de etiquetas.</p>
+      <p className="mt-4 max-w-3xl text-xs leading-relaxed text-gray-600">Pausar interrompe a criação de novas ocorrências e os lembretes da série. Cancelar apenas uma ocorrência semanal ou mensal mantém as próximas programadas. As tarefas já criadas continuam disponíveis. As próximas ocorrências usam os responsáveis da tarefa mais recente, respeitando as automações de etiquetas.</p>
     </>}
+    {showCreate && <CreateTaskModal open onClose={() => setShowCreate(false)} onCreated={() => { setNotice("Tarefa recorrente criada. As próximas ocorrências seguirão a frequência escolhida."); void load(); }} users={users} clients={clients} recurringOnly />}
   </div>;
 }
