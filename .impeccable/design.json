@@ -554,7 +554,7 @@
   ],
   "narrative": {
     "northStar": "Navegar a operação da agência",
-    "overview": "Navy App é a identidade aprovada para a instância `hadar`: uma carta náutica para acompanhar tarefas, clientes e financeiro. O veleiro oficial, o logotipo monolinha e o detalhe lilás dão reconhecimento à marca; a interface preserva a arquitetura e os fluxos existentes, aplicando a forma do manual aos controles, painéis, navegação e status.\n\nA navegação escura ancora a tela. A área de trabalho alterna entre papel claro e abismo, com superfícies distintas, texto legível e violeta nas ações. O claro é o padrão; uma escolha explícita salva de tema tem prioridade. O feixe de luz oficial aparece na apresentação do login; ele não substitui as superfícies de leitura das listas.",
+    "overview": "Navy App é a identidade aprovada para as operações Hadar e Insider: uma carta náutica para acompanhar tarefas, clientes e financeiro. O veleiro oficial, o logotipo monolinha e o detalhe lilás dão reconhecimento à marca; a interface preserva a arquitetura e os fluxos existentes, aplicando a forma do manual aos controles, painéis, navegação e status.\n\nA navegação escura ancora a tela. A área de trabalho alterna entre papel claro e abismo, com superfícies distintas, texto legível e violeta nas ações. O claro é o padrão; uma escolha explícita salva de tema tem prioridade. O feixe de luz oficial aparece na apresentação do login; ele não substitui as superfícies de leitura das listas.",
     "keyCharacteristics": [
       "Veleiro e logotipo oficiais, sem redesenho tipográfico.",
       "Navegação escura e área de trabalho em dois temas.",
@@ -566,7 +566,7 @@
     "rules": [
       {
         "name": "The Instance Rule",
-        "body": "Aplicar Navy somente sob `html[data-brand=\"hadar\"]`. Manter os fallbacks e a identidade de Insider; o identificador técnico `hadar` permanece.",
+        "body": "As duas operações usam a apresentação Navy sob `html[data-brand=\"hadar\"]`. O identificador visual é separado do identificador técnico da instância: `instanceBrand()` e `useInstance()` preservam Hadar/Insider, suas permissões, serviços e integrações. A extensão à Insider foi autorizada em 9 de dezembro de 2026.",
         "section": "colors"
       },
       {
@@ -576,7 +576,7 @@
       }
     ],
     "dos": [
-      "**Do** usar Navy App como nome do produto da instância hadar e conservar o identificador técnico.",
+      "**Do** usar Navy App como nome do produto nas duas operações e conservar seus identificadores técnicos.",
       "**Do** aplicar tokens por tema e conferir texto, controles, seleção e foco nos dois modos.",
       "**Do** iniciar em claro quando não houver preferência explícita e preservar a escolha salva em `navy-theme`.",
       "**Do** usar os raios de controle, painel e modal conforme seu papel e manter rótulos junto aos pontos de status.",
@@ -585,7 +585,7 @@
       "**Do** respeitar movimento reduzido e concluir o carregamento quando os dados estiverem prontos."
     ],
     "donts": [
-      "**Don't** aplicar esta identidade à Insider ou alterar seus fallbacks, logo e azul.",
+      "**Don't** usar a identidade visual para trocar banco, usuários, permissões ou credenciais entre Hadar e Insider.",
       "**Don't** redesenhar, inclinar ou digitar o logotipo com uma fonte de interface.",
       "**Don't** renomear registros, integrações, domínios, OAuth ou a operadora legal por uma mudança de marca.",
       "**Don't** transformar estilos locais antigos em novos tokens globais sem revisão.",
