@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { LEAD_STAGES } from "@/lib/leads";
 import { Loader2, TrendingUp, Users, Percent, DollarSign, Receipt, Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useBrand } from "@/contexts/brand-context";
 
 const BRL = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i).toLocaleString("pt-BR", { month: "long" }));
@@ -29,6 +30,7 @@ interface CommercialData {
 }
 
 export function CommercialPanel() {
+  const brand = useBrand();
   const now = new Date();
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
@@ -92,7 +94,7 @@ export function CommercialPanel() {
             <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center mb-2", card.bg)}>
               <card.icon size={15} className={card.color} />
             </div>
-            <p className="text-base font-bold text-gray-900 leading-tight truncate" title={card.value}>{card.value}</p>
+            <p className="text-base font-bold text-gray-900 leading-tight truncate" title={card.value}>{brand === "hadar" && loading && !data ? "—" : card.value}</p>
             <p className="text-[11px] text-gray-400 truncate">{card.label}</p>
           </div>
         ))}
@@ -144,8 +146,8 @@ export function CommercialPanel() {
         </div>
 
         <div className="space-y-4">
-          <Breakdown title="Produtos mais vendidos" rows={data?.topProducts ?? []} empty="Nenhuma venda no mês." showValue={Boolean(data?.financialVisible)} />
-          <Breakdown title="Leads por origem" rows={data?.leadsByOrigin ?? []} empty="Nenhum lead no mês." />
+          <Breakdown title="Produtos mais vendidos" rows={data?.topProducts ?? []} empty={brand === "hadar" && loading && !data ? "Carregando vendas…" : "Nenhuma venda no mês."} showValue={Boolean(data?.financialVisible)} />
+          <Breakdown title="Leads por origem" rows={data?.leadsByOrigin ?? []} empty={brand === "hadar" && loading && !data ? "Carregando leads…" : "Nenhum lead no mês."} />
         </div>
       </div>
     </section>

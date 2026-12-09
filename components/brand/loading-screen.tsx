@@ -24,7 +24,15 @@ export function LoadingScreen({ label = "Carregando aplicativo…" }: { label?: 
   return mounted ? createPortal(screen, document.body) : screen;
 }
 
+/** Loading data stays inside its section, without a portal or a focus trap. */
+export function InlineBrandLoading({ label = "Carregando…" }: { label?: string }) {
+  return <div className="navy-inline-loading" role="status" aria-live="polite" aria-busy="true">
+    <div aria-hidden="true"><img src="/brand/navy/navy-logo-horizontal-escuro.svg" className="navy-logo-light" width={112} height={28} alt="" /><img src="/brand/navy/navy-logo-horizontal-branco.svg" className="navy-logo-dark" width={112} height={28} alt="" /></div>
+    <span>{label}</span><span className="navy-inline-loading-track" aria-hidden="true"><span /></span>
+  </div>;
+}
+
 /** Keeps other instances' exact existing loading markup. */
 export function BrandLoading({ label, children }: { label: string; children: React.ReactNode }) {
-  return useBrand() === "hadar" ? <LoadingScreen label={label} /> : <>{children}</>;
+  return useBrand() === "hadar" ? <InlineBrandLoading label={label} /> : <>{children}</>;
 }

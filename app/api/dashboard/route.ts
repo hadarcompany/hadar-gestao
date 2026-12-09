@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
 import { dateKeyToUTCDate, dateKeyToUTCEndOfDay, getCurrentWeekRange, getTodayKey, toDateKey } from "@/lib/dates";
-import { TASK_INCLUDE } from "@/lib/task-transfer";
+import { TASK_COMPACT_INCLUDE, TASK_INCLUDE } from "@/lib/task-transfer";
 import { applyMedia, loadMediaIndex } from "@/lib/media";
 import { canView } from "@/lib/permissions";
 import { reconcileAsaasCharges } from '@/lib/asaas-reconciliation';
@@ -22,6 +22,9 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
 
   const { searchParams } = new URL(req.url);
+  const section = searchParams.get("section") || "all";
+  if (!["all", "operation", "finance"].includes(section)) return NextResponse.json({ error: "Seção inválida." }, { status: 400 });
+  if (section === "finance" && !canView(auth, "financeiro")) return NextResponse.json({ error: "Sem permissão para visualizar o financeiro." }, { status: 403 });
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
 
@@ -38,7 +41,8 @@ export async function GET(req: NextRequest) {
   const monthStart = dateKeyToUTCDate(`${currentYear}-${String(currentMonth).padStart(2, "0")}-01`);
   const monthEnd = dateKeyToUTCDate(`${nextYear}-${String(nextMonth).padStart(2, "0")}-01`);
 
-  const [pending, inProgress, overdue, completedInRange, upcomingRenewals] = await Promise.all([
+  // Operational data must not wait for reconciliation with an external provider.
+  const [pending, inProgress, overdue, completedInRange, upcomingRenewals, nextDeliveries] = section === "finance" ? [0, 0, 0, 0, [], []] as const : await Promise.all([
     prisma.task.count({ where: { status: "PENDING" } }),
     prisma.task.count({ where: { status: "IN_PROGRESS" } }),
     prisma.task.count({
@@ -52,20 +56,15 @@ export async function GET(req: NextRequest) {
       select: { id: true, name: true, renewalDate: true },
       orderBy: { renewalDate: "asc" },
     }),
+    prisma.task.findMany({
+      where: { status: { notIn: ["COMPLETED", "CANCELLED"] }, dueDate: { gte: rangeStart, lte: rangeEnd } },
+      include: section === "operation" ? TASK_COMPACT_INCLUDE : TASK_INCLUDE,
+      orderBy: { dueDate: "asc" }, take: 12,
+    }),
   ]);
 
-  const nextDeliveries = await prisma.task.findMany({
-    where: {
-      status: { notIn: ["COMPLETED", "CANCELLED"] },
-      dueDate: { gte: rangeStart, lte: rangeEnd },
-    },
-    include: TASK_INCLUDE,
-    orderBy: { dueDate: "asc" },
-    take: 12,
-  });
-
   let financialSummary = null;
-  if (canView(auth, "financeiro")) {
+  if (section !== "operation" && canView(auth, "financeiro")) {
     const synchronization=await reconcileAsaasCharges().catch(()=>({configured:true,checked:0,updated:0,failed:1,conflicts:0,remaining:0,finishedAt:new Date().toISOString()}));
     await prisma.receivable.updateMany({
       where: { asaasPaymentId: { not: null }, status: "PENDING", dueDate: { lt: todayStart },OR:[{asaasStatus:null},{asaasStatus:{not:'DELETED'}}] },
@@ -133,19 +132,21 @@ export async function GET(req: NextRequest) {
     };
   }
 
-  const media = await loadMediaIndex();
+  const media = await loadMediaIndex({
+    users: [...new Set(nextDeliveries.flatMap(task => [task.createdBy.id, ...task.assignees.map(a => a.user.id)]))],
+    clients: [...new Set([...nextDeliveries.flatMap(task => task.client ? [task.client.id] : []), ...upcomingRenewals.map(client => client.id), ...(financialSummary?.overdueClients.map(client => client.id) ?? []), ...(financialSummary?.upcomingCharges.map(charge => charge.client.id) ?? [])])],
+  });
+  const decoratedFinance = financialSummary ? {
+    ...financialSummary,
+    overdueClients: applyMedia(financialSummary.overdueClients, media, "client"),
+    upcomingCharges: financialSummary.upcomingCharges.map(charge => ({ ...charge, client: applyMedia(charge.client, media, "client") })),
+  } : null;
+  if (section === "finance") return NextResponse.json({ financialSummary: decoratedFinance }, { headers: { "Cache-Control": "no-store" } });
   return NextResponse.json({
     range: { from: fromKey, to: toKey },
     stats: { pending, inProgress, overdue, completedInRange },
     nextDeliveries: applyMedia(nextDeliveries.map((t) => ({ ...t, dueDateKey: toDateKey(t.dueDate) })), media),
     upcomingRenewals: applyMedia(upcomingRenewals, media, "client"),
-    financialSummary: financialSummary ? {
-      ...financialSummary,
-      overdueClients: applyMedia(financialSummary.overdueClients, media, "client"),
-      upcomingCharges: financialSummary.upcomingCharges.map((charge) => ({
-        ...charge,
-        client: applyMedia(charge.client, media, "client"),
-      })),
-    } : null,
+    financialSummary: decoratedFinance,
   }, { headers: { "Cache-Control": "no-store" } });
 }

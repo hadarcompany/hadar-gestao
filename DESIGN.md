@@ -273,11 +273,13 @@ A sidebar permanece Noite nos dois temas. Item atual usa Violeta Navy e branco, 
 
 O botão de tema tem ícone de lua/sol (16px), altura mínima (40px), raio `lg`, borda, preenchimento (8px 12px) e o foco global de Hadar com contorno (2px), deslocado (3px), violeta no claro e lilás no escuro. O rótulo descreve a próxima ação: “Modo claro” ou “Modo escuro”. A preferência `navy-theme` é salva por navegador; sem preferência válida, a inicialização usa o modo claro, mesmo se o sistema estiver escuro. Uma escolha salva tem prioridade. Este controle existe somente em Hadar.
 
-### Full-screen loading
+### Loading
 
-O carregamento Navy ocupa a viewport, usa a superfície do canvas e centraliza o logo oficial (256px, limitado a 75vw), rótulo e trilho (120px × 3px). O logo flutua (5px), num ciclo de (2.4s), e o segmento indeterminado percorre o trilho em (1.6s), ambos com `ease-in-out`. A animação para com `prefers-reduced-motion`; o segmento então ocupa o trilho com opacidade (0.65).
+Na espera por páginas, listas e dados, usar o indicador local: logo oficial (112px), rótulo (13px), espaço de seção (mínimo 148px) e trilho (72px × 2px). O segmento indeterminado percorre o trilho em (1.6s), com movimento reduzido respeitado. Esse indicador fica no fluxo normal, sem portal, cobertura da viewport ou captura de foco. Navegação e conteúdo já disponíveis continuam utilizáveis.
 
-O componente usa `role="status"`, `aria-live="polite"`, `aria-busy="true"` e foco contido durante o bloqueio, restaurado ao sair. Não mostrar porcentagens fictícias nem atrasar a conclusão. Polling em segundo plano continua discreto. O snippet no sidecar demonstra apenas a apresentação em um contêiner; portal, bloqueio e restauração de foco pertencem ao componente React.
+A tela inteira com logo (256px, limitado a 75vw), flutuação (5px em 2.4s) e trilho (120px × 3px) fica restrita à autenticação inicial e ao envio do login. Nesse bloqueio de acesso, o foco é contido e restaurado ao sair. Ambos os indicadores usam `role="status"`, `aria-live="polite"` e `aria-busy="true"`, sem porcentagens fictícias ou atraso artificial.
+
+No dashboard da Hadar, operação e financeiro carregam independentemente. A reconciliação do Asaas afeta somente a seção financeira; falha financeira tem tentativa novamente local. Durante atualização, os valores anteriores permanecem visíveis e identificados como em conferência. Não apresentar ausência de dados como zero nem cobrir a tela em polling.
 
 ### Official assets
 
