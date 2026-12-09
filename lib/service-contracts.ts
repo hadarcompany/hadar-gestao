@@ -5,11 +5,13 @@ import { sumMoney } from "./finance-money";
 export const SERVICE_CATEGORIES = ["Tráfego pago", "Social media", "Totem", "Outros"];
 export type ServiceContract = {
   id: string; type: string; name: string | null; category?: string | null;
+  fixedTerm?: boolean;
   clientId: string; client: { id: string; name: string };
   monthlyValue: number | null; contractMonths: number | null;
   startDate: string | Date | null; nextRenewal: string | Date | null;
   status: string; metaAds: boolean; googleAds: boolean;
 };
+type ServiceSchedule = Pick<ServiceContract, "fixedTerm" | "startDate" | "contractMonths" | "nextRenewal">;
 
 export function serviceCategoryInput(value: unknown): string | null {
   if (value === null || value === "") return null;
@@ -37,13 +39,14 @@ export function serviceCategory(service: Pick<ServiceContract, "category" | "nam
   return "Outros";
 }
 
-export function contractEndExclusive(service: ServiceContract): string | null {
+export function contractEndExclusive(service: ServiceSchedule): string | null {
+  if (!service.fixedTerm) return null;
   // Calcular a partir da duração evita datas antigas com overflow (31/jan + 1 mês).
   if (service.startDate && service.contractMonths) return toDateKey(contractRenewal(service.startDate, service.contractMonths));
   return toDateKey(service.nextRenewal);
 }
 
-export function contractLastDay(service: ServiceContract): string | null {
+export function contractLastDay(service: ServiceSchedule): string | null {
   const end = contractEndExclusive(service);
   return end ? addDaysToKey(end, -1) : null;
 }
@@ -56,12 +59,12 @@ export function contractState(service: ServiceContract, today = getTodayKey()): 
 }
 
 /** Full monthly fee for each contract month anchored to its start; no invented daily proration. */
-export function contractInMonth(service: ServiceContract, month: string): boolean {
+export function contractInMonth(service: ServiceSchedule & Pick<ServiceContract, "type" | "status">, month: string): boolean {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new Error("Selecione um mês válido.");
   calendarDate(`${month}-01`);
   if (service.type !== "RECURRING" || service.status !== "IN_PROGRESS") return false;
   const start = toDateKey(service.startDate);
-  if (start && service.contractMonths) {
+  if (service.fixedTerm && start && service.contractMonths) {
     const monthIndex = (value: string) => Number(value.slice(0, 4)) * 12 + Number(value.slice(5, 7));
     const offset = monthIndex(month) - monthIndex(start);
     return offset >= 0 && offset < service.contractMonths;

@@ -18,6 +18,10 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
   const body = await req.json();
   if (!canManageFinance && ["monthlyValue", "totalValue", "paymentMethod", "installments", "dataPrimeiraParcela"].some(key => body[key] !== undefined)) return NextResponse.json({ error: "Sem permissão para alterar os dados financeiros do serviço." }, { status: 403 });
   const data: Record<string, unknown> = {};
+  if (body.fixedTerm !== undefined) {
+    if (typeof body.fixedTerm !== "boolean") return NextResponse.json({ error: "Prazo fixo inválido." }, { status: 400 });
+    data.fixedTerm = body.fixedTerm;
+  }
   if (body.category !== undefined) {
     try { data.category = serviceCategoryInput(body.category); }
     catch (error) { return NextResponse.json({ error: (error as Error).message }, { status: 400 }); }
@@ -55,12 +59,15 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
   if (body.status !== undefined && !["IN_PROGRESS", "COMPLETED", "CANCELLED", "CHURN"].includes(body.status)) return NextResponse.json({ error: "Status inválido." }, { status: 400 });
   for (const key of ["monthlyValue", "totalValue"] as const) if (canManageFinance && body[key] !== undefined && (!Number.isFinite(Number(body[key])) || Number(body[key]) < 0)) return NextResponse.json({ error: "Valor inválido." }, { status: 400 });
 
+  try {
   const service = await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"service-edit:" + params.id}))`;
-    if (body.startDate !== undefined || body.contractMonths !== undefined) {
+    if (body.startDate !== undefined || body.contractMonths !== undefined || body.fixedTerm !== undefined) {
       const existing = await tx.service.findUniqueOrThrow({ where: { id: params.id } });
       const startDate = body.startDate !== undefined ? body.startDate ? new Date(body.startDate) : null : existing.startDate;
       const months = body.contractMonths !== undefined ? data.contractMonths as number | null : existing.contractMonths;
+      const fixedTerm = body.fixedTerm !== undefined ? body.fixedTerm : existing.fixedTerm;
+      if (fixedTerm && (!startDate || !months)) throw new Error("Contratos com prazo fixo exigem data de início e quantidade de meses.");
       if (startDate && !Number.isFinite(+startDate)) throw new Error("Data inválida.");
       data.nextRenewal = contractRenewal(startDate, months);
     }
@@ -69,6 +76,7 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
 
   const visibleService = canView(auth, "financeiro") ? service : { ...service, monthlyValue: null, totalValue: null, paymentMethod: null, installments: null, dataPrimeiraParcela: null };
   return NextResponse.json(await withMedia(visibleService));
+  } catch (error) { return NextResponse.json({ error: error instanceof Error && !error.name.startsWith("Prisma") ? error.message : "Não foi possível atualizar o contrato." }, { status: 400 }); }
 }
 
 export async function DELETE(req: NextRequest, { params: routeParams }: { params: Promise<{ id: string }> }) {

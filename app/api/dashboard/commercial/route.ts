@@ -4,6 +4,8 @@ import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
 import { LEAD_STAGES, FUNNEL_STAGES } from "@/lib/leads";
 import { canView } from "@/lib/permissions";
+import { contractInMonth } from "@/lib/service-contracts";
+import { sumMoney } from "@/lib/finance-money";
 
 /**
  * Painel comercial do mês. Vendas e ticket médio consideram leads FECHADO pela
@@ -39,7 +41,7 @@ export async function GET(req: NextRequest) {
     prisma.lead.findMany({ select: { stage: true, value: true, origin: true, createdAt: true } }),
     financialVisible ? prisma.service.findMany({
       where: { type: "RECURRING", status: "IN_PROGRESS" },
-      select: { monthlyValue: true },
+      select: { monthlyValue: true, type: true, status: true, fixedTerm: true, startDate: true, contractMonths: true, nextRenewal: true },
     }) : Promise.resolve([]),
     financialVisible ? prisma.goal.findFirst({ where: { type: "REVENUE", month, year } }) : Promise.resolve(null),
   ]);
@@ -49,7 +51,7 @@ export async function GET(req: NextRequest) {
   const avgTicket = closedDeals > 0 ? totalSales / closedDeals : 0;
   const concluded = closedDeals + lostInMonth;
   const conversionRate = concluded > 0 ? (closedDeals / concluded) * 100 : 0;
-  const mrr = recurringServices.reduce((sum, s) => sum + (s.monthlyValue ?? 0), 0);
+  const mrr = sumMoney(recurringServices.filter(s => !s.fixedTerm || contractInMonth(s, `${year}-${String(month).padStart(2, "0")}`)).map(s => s.monthlyValue || 0));
 
   const funnel = FUNNEL_STAGES.map((stage) => {
     const items = allLeads.filter((l) => l.stage === stage);

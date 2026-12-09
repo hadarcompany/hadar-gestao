@@ -6,7 +6,7 @@ import { withMedia } from "@/lib/media";
 import { dateKeyToUTCDate, getTodayKey } from "@/lib/dates";
 import { canEdit, canView } from "@/lib/permissions";
 import { instanceBrand } from "@/lib/instance-brand";
-import { contractMonthsInput, contractRenewal, serviceCategoryInput } from "@/lib/service-contracts";
+import { contractInMonth, contractMonthsInput, contractRenewal, serviceCategoryInput } from "@/lib/service-contracts";
 import { quickServiceAllowed, quickServiceInput, registerQuickService } from "@/lib/service-registration";
 import { calendarDate } from "@/lib/card-invoices";
 import { moneyInput } from "@/lib/finance-money";
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
     financialByClient.set(charge.clientId, current);
   });
 
-  const activeRecurring = services.filter((service) => service.type === "RECURRING" && service.status === "IN_PROGRESS");
+  const activeRecurring = services.filter((service) => service.type === "RECURRING" && service.status === "IN_PROGRESS" && (!service.fixedTerm || contractInMonth(service, todayKey.slice(0, 7))));
   const contractedByClient = new Map<string, number>();
   activeRecurring.forEach((service) => contractedByClient.set(service.clientId, (contractedByClient.get(service.clientId) || 0) + (service.monthlyValue || 0)));
   const enrichedServices = services.map((service) => {
@@ -126,12 +126,17 @@ export async function POST(req: NextRequest) {
 
   try {
     if (body.category !== undefined) data.category = serviceCategoryInput(body.category);
+    if (body.fixedTerm !== undefined) {
+      if (typeof body.fixedTerm !== "boolean") throw new Error("Prazo fixo inválido.");
+      data.fixedTerm = body.fixedTerm;
+    }
 
   if (body.type === "RECURRING") {
     data.name = body.name;
     data.contractMonths = contractMonthsInput(body.contractMonths);
     if (canManageFinance) data.monthlyValue = body.monthlyValue === "" || body.monthlyValue == null ? null : moneyInput(body.monthlyValue, true);
     data.startDate = body.startDate ? new Date(`${calendarDate(body.startDate)}T00:00:00.000Z`) : null;
+    if (data.fixedTerm && (!data.contractMonths || !data.startDate)) throw new Error("Contratos com prazo fixo exigem data de início e quantidade de meses.");
     data.metaAds = body.metaAds || false;
     data.googleAds = body.googleAds || false;
     data.deliveriesPerWeek = body.deliveriesPerWeek ? parseInt(body.deliveriesPerWeek) : null;

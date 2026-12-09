@@ -35,7 +35,7 @@ const taskFields = {
 };
 const expenseFields = { name, amount: number, paidWithCash: bool, paymentMethod: choice("PIX", "BOLETO", "CREDIT_CARD", "CASH", "BANK_TRANSFER", "OTHER"), creditCardId: id };
 const serviceFields = {
-  type: choice("RECURRING", "FREELANCER"), clientId: id, name, category: text(80), contractMonths: number, monthlyValue: number, startDate: date,
+  type: choice("RECURRING", "FREELANCER"), clientId: id, name, category: text(80), fixedTerm: bool, contractMonths: number, monthlyValue: number, startDate: date,
   metaAds: bool, googleAds: bool, deliveriesPerWeek: number, deliveryTypes: ids,
   freelancerType: choice("LANDING_PAGE", "GOOGLE_MEU_NEGOCIO", "VIDEO", "FOTO", "OUTRO"), freelancerTypeCustom: text(),
   totalValue: number, paymentMethod: choice("A_VISTA", "PARCELADO"), installments: number, dataPrimeiraParcela: date, status: choice("IN_PROGRESS", "COMPLETED", "CANCELLED", "CHURN"),

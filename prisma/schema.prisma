@@ -869,6 +869,7 @@ model Service {
   type              ServiceType
   name              String?
   category          String?
+  fixedTerm         Boolean     @default(false)
   contractMonths    Int?
   monthlyValue      Float?
   startDate         DateTime?

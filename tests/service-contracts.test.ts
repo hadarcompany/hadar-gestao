@@ -4,7 +4,16 @@ import { contractInMonth, contractLastDay, contractRenewal, contractState, servi
 import { quickServiceAllowed, quickServiceInput } from "../lib/service-registration";
 import type { AuthUser } from "../types/auth";
 
-const contract: ServiceContract = { id: "totem-1", clientId: "client-1", client: { id: "client-1", name: "Cliente do totem" }, type: "RECURRING", category: "Totem", name: "Totem da Hadar", monthlyValue: 100.10, contractMonths: 3, startDate: "2026-12-09", nextRenewal: "2027-03-09", status: "IN_PROGRESS", metaAds: false, googleAds: false };
+const contract: ServiceContract = { id: "totem-1", clientId: "client-1", client: { id: "client-1", name: "Cliente do totem" }, type: "RECURRING", fixedTerm: true, category: "Totem", name: "Totem da Hadar", monthlyValue: 100.10, contractMonths: 3, startDate: "2026-12-09", nextRenewal: "2027-03-09", status: "IN_PROGRESS", metaAds: false, googleAds: false };
+
+test("contratos legados ativos continuam após o prazo de renovação até cancelamento explícito", () => {
+  const legacy = { ...contract, fixedTerm: false };
+  assert.equal(contractInMonth(legacy, "2028-12"), true);
+  assert.equal(contractState(legacy, "2028-12-09"), "IN_PROGRESS");
+  assert.equal(contractLastDay(legacy), null);
+  assert.equal(contractInMonth({ ...legacy, status: "CHURN" }, "2028-12"), false);
+  assert.equal(contractInMonth({ ...legacy, startDate: "2029-01-01" }, "2028-12"), false);
+});
 const body = { type: "RECURRING", quickClientName: "  Cliente   Totem ", category: "Totem", monthlyValue: "150,25", contractMonths: "3", startDate: "2026-12-09", creationId: "81d51496-b22b-4ebf-a924-9468d0067fdd" };
 
 test("três meses geram três mensalidades, incluindo início no meio do mês e virada do ano", () => {
@@ -54,6 +63,7 @@ test("cadastro rápido aceita só os dados essenciais e rejeita datas, valores e
   assert.equal(input.clientName, "Cliente Totem");
   assert.equal(input.data.monthlyValue, 150.25);
   assert.equal(input.data.contractMonths, 3);
+  assert.equal(input.data.fixedTerm, true);
   assert.equal(input.data.nextRenewal?.toISOString(), "2027-03-09T00:00:00.000Z");
   assert.equal(input.data.id, `manual_${body.creationId}`);
   for (const changes of [{ quickClientName: "" }, { monthlyValue: -1 }, { monthlyValue: "1.001" }, { monthlyValue: 0 }, { contractMonths: 0 }, { contractMonths: 1.5 }, { contractMonths: true }, { category: "" }, { startDate: "2026-02-30" }, { clientId: "existing" }, { creationId: "invalid" }]) assert.throws(() => quickServiceInput({ ...body, ...changes }));
