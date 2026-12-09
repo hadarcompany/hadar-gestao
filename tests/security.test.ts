@@ -175,6 +175,20 @@ test("edição da categoria preserva o contrato e não revela valores a quem nã
   for (const field of ["monthlyValue", "totalValue", "paymentMethod", "installments", "dataPrimeiraParcela"]) assert.equal(data[field], null);
 });
 
+test("financeiro e painel comercial preservam recorrências antigas e encerram apenas os novos prazos fixos", async () => {
+  const legacy = { id: "legacy", type: "RECURRING", status: "IN_PROGRESS", fixedTerm: false, monthlyValue: 100.10, startDate: new Date("2020-01-01"), contractMonths: 3, nextRenewal: new Date("2020-04-01") };
+  const expired = { ...legacy, id: "fixed", fixedTerm: true, monthlyValue: 500 };
+  const database = {
+    service: { findMany: async ({where}: any) => where.type === "FREELANCER" ? [] : [legacy, expired] },
+    lead: { count: async () => 0, findMany: async () => [] }, goal: { findFirst: async () => null },
+  };
+  const mocks = { "@/lib/supabase/get-server-auth": authMock(admin), "@/lib/prisma": { prisma: database }, "@/lib/media": { withMedia: async (value: unknown) => value } };
+  const finance = await loadModule("app/api/financeiro/route.ts", mocks).GET(request("/api/financeiro"));
+  assert.equal((await finance.json()).totalMRR, 100.10);
+  const commercial = await loadModule("app/api/dashboard/commercial/route.ts", mocks).GET(request("/api/dashboard/commercial?month=12&year=2026"));
+  assert.equal((await commercial.json()).mrr, 100.10);
+});
+
 test("Acessos não executa operações e responde 410", async () => {
   for (const file of ["app/api/accesses/route.ts", "app/api/accesses/[id]/route.ts"]) {
     const route = loadModule(file);

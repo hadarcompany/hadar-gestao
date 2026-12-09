@@ -26,6 +26,7 @@ interface ServiceData {
   type: "RECURRING" | "FREELANCER";
   name: string | null;
   category?: string | null;
+  fixedTerm?: boolean;
   contractMonths: number | null;
   monthlyValue: number | null;
   startDate: string | null;
@@ -156,6 +157,7 @@ export default function ServicosPage() {
   // Shared form fields
   const [fName, setFName] = useState("");
   const [fCategory, setFCategory] = useState("");
+  const [fFixedTerm, setFFixedTerm] = useState(false);
   const [fClient, setFClient] = useState("");
   const [fMonths, setFMonths] = useState("");
   const [fMonthlyValue, setFMonthlyValue] = useState("");
@@ -203,7 +205,7 @@ export default function ServicosPage() {
   }, [fetchServices, fetchClients]);
 
   function resetForm() {
-    setFCategory(""); setError("");
+    setFCategory(""); setFFixedTerm(false); setError("");
     setFName(""); setFClient(""); setFMonths(""); setFMonthlyValue("");
     setFStartDate(""); setFMetaAds(false); setFGoogleAds(false);
     setFDeliveriesPerWeek(""); setFDeliveryTypes([]);
@@ -214,6 +216,7 @@ export default function ServicosPage() {
 
   function openEdit(s: ServiceData) {
     setFCategory(serviceCategory(s)); setError("");
+    setFFixedTerm(Boolean(s.fixedTerm));
     setEditService(s);
     setFName(s.name || "");
     setFClient(s.clientId);
@@ -238,7 +241,7 @@ export default function ServicosPage() {
     if (!fClient) return;
     setCreateLoading(true);
     try {
-      const body: Record<string, unknown> = { type: createType, clientId: fClient, ...(isNavy ? { category: fCategory || null } : {}) };
+      const body: Record<string, unknown> = { type: createType, clientId: fClient, ...(isNavy ? { category: fCategory || null, fixedTerm: fFixedTerm } : {}) };
 
       if (createType === "RECURRING") {
         if (!fName.trim()) return;
@@ -275,7 +278,7 @@ export default function ServicosPage() {
     setEditLoading(true);
     try {
       const body: Record<string, unknown> = {};
-      if (isNavy) body.category = fCategory || null;
+      if (isNavy) { body.category = fCategory || null; body.fixedTerm = fFixedTerm; }
 
       if (editService.type === "RECURRING") {
         Object.assign(body, {
@@ -347,6 +350,7 @@ export default function ServicosPage() {
         {type === "RECURRING" ? (
           <>
             {isNavy && <label className="block space-y-1.5 text-sm text-gray-700">Categoria do serviço<input list="service-category-options" className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" maxLength={80} placeholder="Ex.: Totem, Tráfego pago, Social media" value={fCategory} onChange={e => setFCategory(e.target.value)} /><datalist id="service-category-options">{[...new Set([...SERVICE_CATEGORIES, ...services.map(serviceCategory)])].map(category => <option key={category} value={category} />)}</datalist></label>}
+            {isNavy && <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={fFixedTerm} onChange={e => setFFixedTerm(e.target.checked)} /> Encerrar o contrato ao fim da duração</label>}
             <Input label="Nome do Servico" value={fName} onChange={(e) => setFName(e.target.value)} placeholder="Ex: Gestao de Redes Sociais" />
             <div className={`grid gap-4 ${financialVisible ? "grid-cols-3" : "grid-cols-2"}`}>
               <Input label="Duracao (meses)" type="number" value={fMonths} onChange={(e) => setFMonths(e.target.value)} placeholder="12" />

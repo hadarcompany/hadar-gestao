@@ -5,6 +5,9 @@ import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { canView } from "@/lib/permissions";
+import { contractInMonth } from "@/lib/service-contracts";
+import { getTodayKey } from "@/lib/dates";
+import { sumMoney } from "@/lib/finance-money";
 
 export async function GET(req: NextRequest) {
   const auth = await getServerAuth();
@@ -19,7 +22,8 @@ export async function GET(req: NextRequest) {
     orderBy: { createdAt: "desc" },
   });
 
-  const totalMRR = recurringServices.reduce((sum, s) => sum + (s.monthlyValue || 0), 0);
+  const month = getTodayKey().slice(0, 7);
+  const totalMRR = sumMoney(recurringServices.filter(s => !s.fixedTerm || contractInMonth(s, month)).map(s => s.monthlyValue || 0));
 
   const freelancerServices = await prisma.service.findMany({
     where: { type: "FREELANCER" },

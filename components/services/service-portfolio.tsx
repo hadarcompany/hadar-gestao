@@ -62,7 +62,7 @@ export function ServicePortfolio<T extends ServiceContract>({ services, clients,
       <div className="p-5"><p className="text-xs text-gray-500">Clientes no mês</p><p className="mt-2 text-2xl font-semibold tabular-nums text-gray-800">{new Set(active.map(s => s.clientId)).size}</p></div>
       <div className="p-5"><p className="text-xs text-gray-500">Serviços com contratos no mês</p><p className="mt-2 text-2xl font-semibold tabular-nums text-gray-800">{visibleGroups.filter(g => g.active.length).length}</p></div>
     </div>
-    {financialVisible && <p className="text-xs text-gray-500">Previsão contratada, sem rateio diário. Cada contrato gera uma mensalidade por mês, a partir do mês de início, pela duração cadastrada. Os recebimentos confirmados ficam no Asaas.</p>}
+    {financialVisible && <p className="text-xs text-gray-500">Previsão contratada, sem rateio diário. Contratos com prazo fixo geram uma mensalidade por mês da duração cadastrada; os demais continuam até serem encerrados. Recebimentos confirmados ficam no Asaas.</p>}
 
     <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
       <table className="w-full text-sm">
@@ -87,8 +87,8 @@ export function ServicePortfolio<T extends ServiceContract>({ services, clients,
           const state = contractState(service);
           return <tr key={service.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
             <td className="max-w-[300px] px-5 py-4"><p className="break-words font-medium text-gray-800">{service.client.name}</p><p className="mt-1 text-xs text-gray-500">{serviceCategory(service)}{service.name && service.name !== serviceCategory(service) ? ` · ${service.name}` : ""}</p></td>
-            <td className="px-5 py-4 text-gray-600">Mensal<p className="mt-1 text-xs text-gray-500">{service.contractMonths ? `${service.contractMonths} ${service.contractMonths === 1 ? "mês" : "meses"}` : "Sem prazo definido"}</p></td>
-            <td className="whitespace-nowrap px-5 py-4 text-gray-600">{service.startDate ? formatDateKeyBR(toDateKey(service.startDate)) : "Início não informado"}<p className="mt-1 text-xs text-gray-500">{contractLastDay(service) ? `até ${formatDateKeyBR(contractLastDay(service))}` : "Sem data final"}</p></td>
+            <td className="px-5 py-4 text-gray-600">Mensal<p className="mt-1 text-xs text-gray-500">{service.contractMonths ? `${service.fixedTerm ? "Prazo: " : "Renova a cada "}${service.contractMonths} ${service.contractMonths === 1 ? "mês" : "meses"}` : "Sem prazo definido"}</p></td>
+            <td className="whitespace-nowrap px-5 py-4 text-gray-600">{service.startDate ? formatDateKeyBR(toDateKey(service.startDate)) : "Início não informado"}<p className="mt-1 text-xs text-gray-500">{contractLastDay(service) ? `até ${formatDateKeyBR(contractLastDay(service))}` : service.nextRenewal ? `Renovação: ${formatDateKeyBR(toDateKey(service.nextRenewal))}` : "Sem data final"}</p></td>
             {financialVisible && <td className="whitespace-nowrap px-5 py-4 text-right tabular-nums">{service.monthlyValue == null ? "—" : currency(service.monthlyValue)}<p className="mt-1 text-xs text-gray-500">{contractInMonth(service, month) ? "Prevista no mês" : "Fora da previsão do mês"}</p></td>}
             <td className="whitespace-nowrap px-5 py-4"><span className={`text-xs ${state === "IN_PROGRESS" ? "text-emerald-600" : "text-gray-500"}`}>{states[state] || state}</span></td>
             <td className="px-3 py-4">{editable && <button className={`${buttonClass} inline-flex items-center gap-2`} onClick={() => onEdit(service)} aria-label={`Editar contrato de ${service.client.name}`}><Pencil size={13} /> Editar</button>}</td>
@@ -100,7 +100,7 @@ export function ServicePortfolio<T extends ServiceContract>({ services, clients,
 
     <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title="Cadastro rápido de contrato" size="md">
       <form onSubmit={saveQuick} className="space-y-4">
-        <p className="text-sm text-gray-500">Cadastre o cliente pelo nome e defina a mensalidade. Você poderá completar os outros dados depois.</p>
+        <p className="text-sm text-gray-500">Cadastre o cliente pelo nome e defina a mensalidade por um prazo fixo. Você poderá completar os outros dados depois.</p>
         <label className="block space-y-1.5 text-sm text-gray-700">Serviço<input className={fieldClass} list="quick-service-categories" value={form.category} required maxLength={80} onChange={e => setForm({ ...form, category: e.target.value })} /></label>
         <datalist id="quick-service-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
         <Input label="Nome do cliente" aria-label="Nome do cliente" list="quick-service-clients" value={form.quickClientName} maxLength={200} required onChange={e => setForm({ ...form, quickClientName: e.target.value })} />

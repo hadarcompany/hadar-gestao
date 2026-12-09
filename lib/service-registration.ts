@@ -22,7 +22,7 @@ export function quickServiceInput(body: Record<string, unknown>) {
   if (typeof body.creationId !== "string" || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(body.creationId)) throw new Error("Reabra o cadastro e tente novamente.");
   const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : category;
   if (name.length > 200) throw new Error("Informe um nome de serviço de até 200 caracteres.");
-  return { clientName, data: { id: `manual_${body.creationId}`, type: "RECURRING" as const, name, category, contractMonths, monthlyValue: moneyInput(body.monthlyValue), startDate, nextRenewal: contractRenewal(startDate, contractMonths) } };
+  return { clientName, data: { id: `manual_${body.creationId}`, type: "RECURRING" as const, fixedTerm: true, name, category, contractMonths, monthlyValue: moneyInput(body.monthlyValue), startDate, nextRenewal: contractRenewal(startDate, contractMonths) } };
 }
 
 /** One atomic registration, without onboarding, Asaas charges or other client automations. */
