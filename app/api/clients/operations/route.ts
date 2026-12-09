@@ -4,6 +4,9 @@ import { reviewCycle } from "@/lib/workflows/schedule";
 import { isAdmin, canView } from "@/lib/permissions";
 import { operationFields, operationReviewState, REVIEW_STATUSES, safeOperationLink, validReviewDate } from "@/lib/client-operations";
 import { getTodayKey } from "@/lib/dates";
+import { bulkReview } from "@/lib/client-review-bulk";
+
+export const maxDuration = 60;
 
 const ROUTE = "/api/clients/operations";
 export async function GET(req: Request) {
@@ -22,6 +25,11 @@ export async function PATCH(req: Request) {
   const auth = access.auth!;
   try {
     const body = await req.json();
+    if (body.action === "review-status") {
+      const now = new Date();
+      const operations = await bulkReview(prisma, body, auth.name, now, reviewCycle(now), getTodayKey());
+      return Response.json({ operations, updated: operations.length });
+    }
     if (body.action === "owner") {
       if (!isAdmin(auth)) return Response.json({ error: "Somente administradores configuram o responsável." }, { status: 403 });
       const userId = text(body.userId, 100, true);

@@ -1,0 +1,2 @@
+/* The synchronized bottom control stays within reach while rows scroll. */
+.tableRegion::-webkit-scrollbar:horizontal { height: 0; }

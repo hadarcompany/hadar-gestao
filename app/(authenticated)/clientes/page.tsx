@@ -6,7 +6,7 @@ import { apiJson } from "@/components/workflows/controls";
 import { useAuth } from "@/contexts/auth-context";
 import { canEdit } from "@/lib/permissions";
 import { clearLookups } from "@/lib/lookup-client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatDateBR } from "@/lib/dates";
 import { WeeklyDemandPanel } from "@/components/clients/weekly-demand-panel";
 import { ClientChatPanel } from "@/components/clients/client-chat-panel";
-import { IMAGE_FILE_ACCEPT } from "@/lib/image-files";
+import { LOGO_FILE_ACCEPT, prepareClientLogo } from "@/lib/client-logo";
 import { OperationsTable } from "@/components/clients/operations-table";
 import { AsaasSyncControl } from "@/components/clients/asaas-sync-control";
 import { AsaasCustomerPanel } from "@/components/clients/asaas-customer-panel";
@@ -84,6 +84,11 @@ const interactionLabels: Record<string, string> = {
 };
 
 export default function ClientesPage() {
+  const { user: currentUser } = useAuth();
+  const clientEditable = !!currentUser && canEdit(currentUser, "clientes");
+  const logoInput = useRef<HTMLInputElement>(null);
+  const clientTabs = useRef<HTMLDivElement>(null);
+  const [logoNotice, setLogoNotice] = useState("");
   const [view, setView] = useState<"clients" | "traffic">("clients");
   const [clients, setClients] = useState<ClientData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,6 +98,13 @@ export default function ClientesPage() {
 
   // Controle de Abas no Modal de Detalhes
   const [activeTab, setActiveTab] = useState<"GERAL" | "SERVICOS" | "DEMANDA" | "CHAT" | "INTERACOES" | "BRANDING" | "ARQUIVOS">("GERAL");
+  useEffect(() => {
+    const strip = clientTabs.current, active = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!strip || !active) return;
+    const area = strip.getBoundingClientRect(), tab = active.getBoundingClientRect();
+    if (tab.left < area.left) strip.scrollLeft -= area.left - tab.left;
+    else if (tab.right > area.right) strip.scrollLeft += tab.right - area.right;
+  }, [activeTab, showDetail, selectedClient?.id]);
 
   // Create form
   const [formName, setFormName] = useState("");
@@ -154,11 +166,12 @@ export default function ClientesPage() {
 
   useEffect(() => { fetchClients(); }, [fetchClients]);
 
-  async function fetchClientDetail(id: string) {
+  async function fetchClientDetail(id: string, tab?: "GERAL" | "BRANDING") {
     const res = await fetch(`/api/clients/${id}`);
     const data = await res.json();
     setSelectedClient(data);
-    setActiveTab("GERAL");
+    if (tab) setActiveTab(tab);
+    setLogoError(null); setLogoNotice("");
     setEditMode(false);
     setBrandColors(data.brandColors || []);
     setBrandFontPrimary(data.brandFontPrimary || "");
@@ -277,30 +290,37 @@ export default function ClientesPage() {
     } finally { setBrandSaving(false); }
   }
 
+  function updateClientLogo(id: string, logoUrl: string | null) {
+    setSelectedClient(previous => previous?.id === id ? { ...previous, logoUrl } : previous);
+    setClients(previous => previous.map(client => client.id === id ? { ...client, logoUrl } : client));
+    clearLookups();
+  }
+
   async function handleLogoUpload(file: File) {
-    if (!selectedClient) return;
-    setLogoUploading(true);
-    setLogoError(null);
+    if (!selectedClient || !clientEditable || logoUploading) return;
+    const id = selectedClient.id;
+    setLogoUploading(true); setLogoError(null); setLogoNotice("");
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const response = await fetch(`/api/clients/${selectedClient.id}/logo`, { method: "POST", body: fd });
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
-        throw new Error(result.error || "Não foi possível enviar o logo.");
-      }
-      fetchClientDetail(selectedClient.id);
-      fetchClients();
-    } catch (error) {
-      setLogoError((error as Error).message);
-    } finally { setLogoUploading(false); }
+      const prepared = await prepareClientLogo(file);
+      const fd = new FormData(); fd.append("file", prepared);
+      const response = await fetch(`/api/clients/${id}/logo`, { method: "POST", body: fd });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || (response.status === 413 ? "A imagem ultrapassou o limite de envio. Escolha uma versão menor." : "Não foi possível enviar o logo. Tente novamente."));
+      updateClientLogo(id, result.logoUrl);
+      setLogoNotice("Logo atualizada. Ela já aparece na foto e na lista deste cliente.");
+    } catch (failure) { setLogoError((failure as Error).message); }
+    finally { setLogoUploading(false); }
   }
 
   async function handleLogoRemove() {
-    if (!selectedClient) return;
-    await fetch(`/api/clients/${selectedClient.id}/logo`, { method: "DELETE" });
-    fetchClientDetail(selectedClient.id);
-    fetchClients();
+    if (!selectedClient || !clientEditable || logoUploading) return;
+    const id = selectedClient.id; setLogoUploading(true); setLogoError(null); setLogoNotice("");
+    try {
+      const response = await fetch(`/api/clients/${id}/logo`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Não foi possível remover a logo. Tente novamente.");
+      updateClientLogo(id, null); setLogoNotice("Logo removida.");
+    } catch (failure) { setLogoError((failure as Error).message); }
+    finally { setLogoUploading(false); }
   }
 
   function addBrandColor() {
@@ -348,7 +368,7 @@ export default function ClientesPage() {
       </div>
 
       <div role="tablist" aria-label="Visualização dos clientes" className="mb-6 flex gap-2 border-b border-gray-200 pb-3">{([["clients", "Clientes"], ["traffic", "Tráfego e relacionamento"]] as const).map(([key,label]) => <button key={key} role="tab" aria-selected={view===key} onClick={()=>setView(key)} className={`rounded-lg px-4 py-2 text-sm font-medium ${view===key ? "bg-accent/10 text-accent-dark" : "text-gray-600 hover:bg-gray-100"}`}>{label}</button>)}</div>
-      {view === "traffic" ? <OperationsTable /> : <>
+      {view === "traffic" ? <OperationsTable onOpenClient={id => { void fetchClientDetail(id, "GERAL"); setShowDetail(true); }} /> : <>
       {renewalAlerts.length > 0 && (
         <div className="bg-accent/10 border border-accent/20 rounded-2xl p-4 mb-6 flex items-start gap-3 backdrop-blur-sm">
           <AlertCircle className="text-accent shrink-0 mt-0.5" size={18} />
@@ -389,21 +409,24 @@ export default function ClientesPage() {
             title="Clientes MRR"
             subtitle="Ativos · contratos recorrentes/mensais"
             clients={clients.filter((c) => c.status === "ACTIVE" && c.classification === "MRR")}
-            onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+            onSelect={(c) => { fetchClientDetail(c.id, "GERAL"); setShowDetail(true); }}
+            onBrand={(c) => { fetchClientDetail(c.id, "BRANDING"); setShowDetail(true); }}
             onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
           />
           <ClientTable
             title="Clientes Freela"
             subtitle="Ativos · trabalhos pontuais"
             clients={clients.filter((c) => c.status === "ACTIVE" && c.classification === "FREELA")}
-            onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+            onSelect={(c) => { fetchClientDetail(c.id, "GERAL"); setShowDetail(true); }}
+            onBrand={(c) => { fetchClientDetail(c.id, "BRANDING"); setShowDetail(true); }}
             onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
           />
           <ClientTable
             title="Sem classificação"
             subtitle="Ativos ainda não classificados como MRR ou Freela"
             clients={clients.filter((c) => c.status === "ACTIVE" && !c.classification)}
-            onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+            onSelect={(c) => { fetchClientDetail(c.id, "GERAL"); setShowDetail(true); }}
+            onBrand={(c) => { fetchClientDetail(c.id, "BRANDING"); setShowDetail(true); }}
             onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
             hideIfEmpty
           />
@@ -411,7 +434,8 @@ export default function ClientesPage() {
             title="Prospectos"
             subtitle="Ainda não fecharam contrato"
             clients={clients.filter((c) => c.status === "PROSPECT")}
-            onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+            onSelect={(c) => { fetchClientDetail(c.id, "GERAL"); setShowDetail(true); }}
+            onBrand={(c) => { fetchClientDetail(c.id, "BRANDING"); setShowDetail(true); }}
             onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
             hideIfEmpty
           />
@@ -425,7 +449,8 @@ export default function ClientesPage() {
                 title="Inativos"
                 subtitle="Contratos encerrados ou pausados"
                 clients={clients.filter((c) => c.status === "INACTIVE")}
-                onSelect={(c) => { fetchClientDetail(c.id); setShowDetail(true); }}
+                onSelect={(c) => { fetchClientDetail(c.id, "GERAL"); setShowDetail(true); }}
+            onBrand={(c) => { fetchClientDetail(c.id, "BRANDING"); setShowDetail(true); }}
             onChanged={updated => setClients(previous => previous.map(client => client.id === updated.id ? { ...client, ...updated } : client))}
               />
             </details>
@@ -491,12 +516,12 @@ export default function ClientesPage() {
 
             {/* CABEÇALHO DO CLIENTE NO MODAL */}
             <div className="flex items-center gap-5 border-b border-gray-200 pb-6">
-              <div className="w-20 h-20 rounded-full bg-gray-100 border-2 border-gray-300 flex items-center justify-center text-3xl font-bold text-gray-600 shadow-inner overflow-hidden">
+              <button type="button" onClick={() => setActiveTab("BRANDING")} aria-label={`Abrir identidade visual e logo de ${selectedClient.name}`} title="Ver ou alterar a logo do cliente" className="w-20 h-20 shrink-0 rounded-full bg-gray-100 border-2 border-gray-300 flex items-center justify-center text-3xl font-bold text-gray-600 shadow-inner overflow-hidden">
                 {selectedClient.logoUrl
-                  ? <img src={selectedClient.logoUrl} alt={selectedClient.name} className="w-full h-full object-cover" />
+                  ? <img src={selectedClient.logoUrl} alt={selectedClient.name} className="w-full h-full object-contain p-1" />
                   : selectedClient.name.charAt(0).toUpperCase()
                 }
-              </div>
+              </button>
               <div className="flex-1">
                 <h2 className="text-2xl font-bold text-gray-900">{selectedClient.name}</h2>
                 <div className="flex gap-3 mt-2">
@@ -515,7 +540,7 @@ export default function ClientesPage() {
             </div>
 
             {/* ABAS DE NAVEGAÇÃO */}
-            <div className="flex gap-1 border-b border-gray-200 overflow-x-auto pb-[1px]">
+            <div ref={clientTabs} aria-label="Seções do cliente" className="flex gap-1 border-b border-gray-200 overflow-x-auto pb-[1px]">
               {[
                 { id: "GERAL", label: "Visão Geral", icon: FileText },
                 { id: "ARQUIVOS", label: "Arquivos", icon: FileText },
@@ -527,6 +552,7 @@ export default function ClientesPage() {
               ].map((tab) => (
                 <button
                   key={tab.id}
+                  aria-pressed={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
                     activeTab === tab.id
@@ -790,7 +816,7 @@ export default function ClientesPage() {
                     <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2 mb-4">
                       <ImageOff size={16} className="text-accent" /> Logo do Cliente
                     </h3>
-                    <div className="flex items-center gap-6">
+                    <div className="flex flex-wrap items-center gap-6">
                       <div className="w-24 h-24 rounded-2xl bg-gray-100 border-2 border-gray-300 flex items-center justify-center overflow-hidden shrink-0">
                         {selectedClient.logoUrl
                           ? <img src={selectedClient.logoUrl} alt={selectedClient.name} className="w-full h-full object-contain p-1" />
@@ -798,17 +824,13 @@ export default function ClientesPage() {
                         }
                       </div>
                       <div className="flex flex-col gap-3">
-                        <label className="flex items-center gap-2 px-4 py-2.5 bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent text-sm font-bold rounded-xl cursor-pointer transition-colors">
-                          {logoUploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
-                          {logoUploading ? "Enviando..." : "Subir Logo"}
-                          <input
-                            type="file"
-                            accept={IMAGE_FILE_ACCEPT}
-                            className="hidden"
-                            disabled={logoUploading}
-                            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void handleLogoUpload(f); }}
-                          />
-                        </label>
+                        {clientEditable && <>
+                          <button type="button" onClick={() => logoInput.current?.click()} disabled={logoUploading} className="flex items-center gap-2 rounded-xl bg-accent-dark px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+                            {logoUploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}{logoUploading ? "Preparando e enviando…" : selectedClient.logoUrl ? "Trocar logo" : "Enviar logo"}
+                          </button>
+                          <input ref={logoInput} type="file" aria-label="Arquivo da logo do cliente" accept={LOGO_FILE_ACCEPT} className="sr-only" disabled={logoUploading} onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void handleLogoUpload(file); }} />
+                        </>}
+                        <p className="max-w-sm text-sm text-gray-600">A logo aparece na foto do cliente em todo o aplicativo. PNG, JPG, WebP, GIF ou SVG; imagens maiores são preparadas antes do envio.</p>
                         {selectedClient.logoUrl && (
                           <>
                             <a
@@ -818,17 +840,18 @@ export default function ClientesPage() {
                             >
                               <Download size={16} /> Download Logo
                             </a>
-                            <button
+                            {clientEditable && <button
+                              disabled={logoUploading}
                               onClick={handleLogoRemove}
                               className="flex items-center gap-2 px-4 py-2 text-red-600 hover:text-red-700 text-xs font-medium transition-colors"
                             >
                               <Trash2 size={13} /> Remover Logo
-                            </button>
+                            </button>}
                           </>
                         )}
                       </div>
                     </div>
-                    {logoError && <p className="text-xs text-red-600 mt-3">{logoError}</p>}
+                    {logoError && <p role="alert" className="text-sm text-red-700 mt-3">{logoError}</p>}{logoNotice && <p role="status" className="text-sm text-emerald-700 mt-3">{logoNotice}</p>}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -934,12 +957,13 @@ export default function ClientesPage() {
 }
 
 function ClientTable({
-  title, subtitle, clients, onSelect, onChanged, hideIfEmpty,
+  title, subtitle, clients, onSelect, onBrand, onChanged, hideIfEmpty,
 }: {
   title: string;
   subtitle: string;
   clients: ClientData[];
   onSelect: (c: ClientData) => void;
+  onBrand: (c: ClientData) => void;
   onChanged: (client: ClientData) => void;
   hideIfEmpty?: boolean;
 }) {
@@ -967,14 +991,13 @@ function ClientTable({
           {clients.map((client) => (
             <div
               key={client.id}
-              onClick={() => onSelect(client)}
               className="w-full flex items-center gap-3 px-4 py-2.5 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors text-left"
             >
-              <div className="w-8 h-8 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 shrink-0 overflow-hidden">
-                {client.logoUrl ? <img src={client.logoUrl} alt={client.name} className="w-full h-full object-cover" /> : client.name.charAt(0).toUpperCase()}
-              </div>
+              <button type="button" aria-label={`Ver ou alterar logo de ${client.name}`} title="Identidade visual e logo" onClick={() => onBrand(client)} className="w-8 h-8 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 shrink-0 overflow-hidden">
+                {client.logoUrl ? <img src={client.logoUrl} alt={client.name} className="w-full h-full object-contain p-0.5" /> : client.name.charAt(0).toUpperCase()}
+              </button>
               <span className="flex-1 min-w-0">
-                <span className="block text-sm font-medium text-gray-800 truncate"><InlineField label={`Nome do cliente — ${client.name}`} value={client.name} display={client.name} editable={editable} required maxLength={200} onSave={name => save(client, { name })} /></span>
+                <span className="block text-sm font-medium text-gray-800 truncate"><button type="button" className="max-w-full truncate text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" onClick={() => onSelect(client)} aria-label={`Abrir cliente ${client.name}`}>{client.name}</button></span>
                 <span className={`block text-[11px] truncate ${client.email ? "text-gray-400" : "text-amber-600"}`}><InlineField label={`E-mail — ${client.name}`} type="email" value={client.email || ""} display={client.email || "E-mail não cadastrado"} editable={editable} maxLength={254} onSave={email => save(client, { email: email || null })} /></span>
               </span>
               <span className={`text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded shrink-0 ${statusColors[client.status]}`}>
