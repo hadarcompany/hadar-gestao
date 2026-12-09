@@ -1,4 +1,3 @@
-import { instanceBrand } from "@/lib/instance-brand";
 import type { AuthUser } from "@/types/auth";
 import { assistantTools, assistantNavigation } from "./catalog";
 import { callClaude, chatMessageToClaude, type ClaudeMessage, type ToolResultBlock } from "./claude";
@@ -14,7 +13,7 @@ export async function runAssistant(runId: string, auth: AuthUser, history: ChatM
   const messages: ClaudeMessage[] = history.map(chatMessageToClaude);
   const tools = assistantTools(auth);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  const system = `${instanceBrand() === "hadar" ? "Você é o assistente Navy, do Navy App, sistema de gestão da agência Hadar." : "Você é o assistente de gestão da agência Hadar."} Responda em português brasileiro, com clareza e brevidade.
+  const system = `Você é o assistente Navy, do Navy App, sistema de gestão da agência. Responda em português brasileiro, com clareza e brevidade.
 Usuário atual: ${auth.name}; ID: ${auth.id}. Hoje é ${today}, fuso America/Sao_Paulo. Converta amanhã e datas relativas para datas de calendário ISO. Prazos sem horário usam T00:00:00.000Z.
 Modo: ${autoExecute ? "executar criações e alterações solicitadas automaticamente" : "preparar criações e alterações para confirmação"}. Exclusões SEMPRE ficam pendentes de confirmação no painel.
 Use somente as ferramentas disponíveis. Nunca invente IDs, registros, resultados ou ações concluídas. Consulte os nomes de clientes, tarefas, pessoas, projetos e cartões para obter os IDs reais. Se há ambiguidade ou falta dado essencial, pergunte antes de alterar. Não faça alterações sem pedido do usuário.

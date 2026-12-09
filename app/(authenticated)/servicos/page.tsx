@@ -4,7 +4,7 @@ import { BrandLoading } from "@/components/brand/loading-screen";
 import { InlineField } from "@/components/ui/inline-cell";
 import { apiJson, ErrorNotice } from "@/components/workflows/controls";
 import { useAuth } from "@/contexts/auth-context";
-import { useBrand } from "@/contexts/brand-context";
+import { useInstance } from "@/contexts/brand-context";
 import { ServicePortfolio } from "@/components/services/service-portfolio";
 import { SERVICE_CATEGORIES, serviceCategory } from "@/lib/service-contracts";
 import { canEdit } from "@/lib/permissions";
@@ -136,7 +136,7 @@ export default function ServicosPage() {
   const [services, setServices] = useState<ServiceData[]>([]);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const brand = useBrand();
+  const brand = useInstance();
   const isNavy = brand === "hadar";
   const [activeTab, setActiveTab] = useState<"PORTFOLIO" | "RECURRING" | "FREELANCER">(isNavy ? "PORTFOLIO" : "RECURRING");
   const createType = activeTab === "PORTFOLIO" ? "RECURRING" : activeTab;

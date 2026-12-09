@@ -1,12 +1,11 @@
-import { instanceBrand } from "@/lib/instance-brand";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/legal-page";
 
-export async function generateMetadata(): Promise<Metadata> { const name = instanceBrand() === "hadar" ? "Navy App" : "Hadar Gestão"; return { title: `Política de privacidade | ${name}`, description: `Como o ${name} utiliza dados e conexões com Instagram e Facebook.` }; }
+export async function generateMetadata(): Promise<Metadata> { const name = "Navy App"; return { title: `Política de privacidade | ${name}`, description: `Como o ${name} utiliza dados e conexões com Instagram e Facebook.` }; }
 
 export default function PrivacyPage() {
-  const name = instanceBrand() === "hadar" ? "Navy App (anteriormente Hadar Gestão)" : "Hadar Gestão";
+  const name = "Navy App (anteriormente Hadar Gestão)";
   return <LegalPage title="Política de privacidade">
     <p>O {name} é operado por <strong>HADAR MARKETING COMPANY LTDA</strong>, CNPJ <strong>46.461.097/0001-30</strong>. Esta política explica o tratamento de dados no aplicativo, incluindo as conexões oficiais com Instagram e Facebook. Para dúvidas ou solicitações sobre dados pessoais, escreva para <a href="mailto:contato@agenciahadar.com.br">contato@agenciahadar.com.br</a>.</p>
     <h2>Dados utilizados no aplicativo</h2>
