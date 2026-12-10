@@ -14,6 +14,21 @@ spec.loader.exec_module(backup)
 
 
 class StorageBackupTests(unittest.TestCase):
+    def test_binary_materials_are_backed_up_and_restored_without_conversion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, output, temporary = root / "media", root / "output", root / "tmp"
+            for folder in (source / "object-a", output, temporary):
+                folder.mkdir(parents=True)
+            content = b"original-mov-or-other-document" * 100
+            (source / "object-a/object").write_bytes(content)
+            (source / "object-a/manifest.json").write_text(json.dumps({"ready": True, "sha256": hashlib.sha256(content).hexdigest(), "s": len(content), "m": "application/octet-stream", "p": "a" * 16 + "/12345678-1234-4234-9234-123456789abc.bin"}))
+            with patch.object(backup.os, "chown", create=True):
+                rows = backup.local_media_files({"localMediaDirectory": str(source)}, temporary, output, b"x" * 32)
+            restored = temporary / "original.MOV"
+            backup.decrypt(output / rows[0]["file"], restored, b"x" * 32)
+            self.assertEqual(restored.read_bytes(), content)
+
     def test_local_media_is_encrypted_once_and_retained_while_any_backup_references_it(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
