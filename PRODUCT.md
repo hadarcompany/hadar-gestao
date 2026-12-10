@@ -6,7 +6,7 @@ The user now authorizes the Navy App identity on Insider as well as Hadar. This 
 
 The primary application addresses are `https://hadar.navyapp.com.br` and `https://insider.navyapp.com.br`. Preserve legacy API, webhook, callback and file endpoints during migration; ordinary pages move to the corresponding new address. Email and legal operator details remain unchanged.
 
-The existing agency management app has separate Hadar and Insider instances. Each keeps its own branding, integrations and data. The client material form described below is enabled only for Insider.
+The existing agency management app has separate Hadar and Insider instances. Each keeps its own branding, integrations and data. The client material form described below is intended for both instances; publishing is authorized, but activation must be verified separately for each tenant.
 
 ## Session continuity — both instances (10 December 2026)
 
@@ -30,7 +30,12 @@ The quick contract form accepts a customer name, monthly fee, number of months, 
 
 The monthly view is a forecast of contracted fees, not confirmed revenue. Quick registrations have an explicit fixed term and contribute exactly N full monthly fees starting in their start month; there is no daily proration. Legacy recurring contracts retain their renewal behavior and remain in the forecast until explicitly ended; contractMonths alone never expires them. The regular edit form allows a fixed end to be enabled or disabled. Calendar end dates clamp to the last valid day of short months. Confirmed Asaas receipts remain separate because client-level charges cannot be attributed to a particular service without an explicit allocation. Monetary sums use integer cents. Insider is not deployed in this release.
 
-Clients use a private, per-client link without creating an account. They identify what the marketing team should do, indicate whether editing is needed, and attach original photos, videos or other files in any format, including MOV, PDF, documents and ZIP. Each submission accepts up to ten nonempty files and 500 MB total: JPG, PNG and WebP up to 20 MB each; MP4 and other formats up to 200 MB each. Other formats are private binary attachments for the team to download, preserving original bytes and the sanitized original filename without previewing or executing their content. The task belongs to the client identified by the link. Editing required assigns Guilherme Vinhal; ready material assigns Daniela Máximo. This is the user's latest routing rule and replaces the earlier unassigned rule.
+## Client material submissions — both instances (10 December 2026)
+
+Clients use a private, per-client link without creating an account. They identify what the marketing team should do, indicate whether editing is needed, and attach original photos, videos or other files in any format, including MOV, PDF, documents and ZIP. Each submission accepts up to ten nonempty files, at most 1 GiB per file (including known images) and 2 GiB total; the form labels these limits as 1 GB and 2 GB. Uploads use 8 MiB chunks. Original bytes and the sanitized original filename are preserved without transcoding. Other formats are private binary attachments for the team to download without previewing or executing their content. The task belongs to the client identified by the link. Insider assigns editing requests to Guilherme Vinhal and ready material to Daniela Máximo. Hadar assigns every form request to Alexandre, regardless of editing choice. These rules remain tenant-specific.
+
+Downloads above 200 MiB first check authentication and task access, then redirect to a scoped storage URL valid for one hour, avoiding application/Vercel transfer time limits. The original filename is carried in the signed read ticket; storage forces attachment download with sandbox and nosniff headers. The existing 5 GiB per-tenant quotas, 10 GiB combined quota and 10 GiB disk reserve remain unchanged.
+
 
 Gabriel is the administrator who creates, copies and deactivates these links in the existing client detail view. Task access continues to follow the existing team permissions. The form creates requests, not social publications.
 
