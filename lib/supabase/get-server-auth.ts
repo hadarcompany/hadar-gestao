@@ -3,6 +3,7 @@ import type { AuthUser } from "@/types/auth";
 import { prisma } from "@/lib/prisma";
 import { trialExpired } from "@/lib/instance-trial";
 import { Prisma } from "@prisma/client";
+import { AuthUnavailableError, temporaryAuthFailure } from "@/lib/auth-session";
 
 export async function getServerAuth(): Promise<AuthUser | null> {
   if (trialExpired()) return null;
@@ -12,6 +13,7 @@ export async function getServerAuth(): Promise<AuthUser | null> {
     error,
   } = await supabase.auth.getUser();
 
+  if (error && temporaryAuthFailure(error)) throw new AuthUnavailableError();
   if (error || !user) return null;
 
   // O e-mail é a fonte estável da identidade. O prisma_id gravado no token pode

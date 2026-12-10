@@ -12,6 +12,8 @@ import {
 } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AuthUser } from "@/types/auth";
+import type { Session } from "@supabase/supabase-js";
+import { AuthUnavailableError, temporaryAuthFailure, verifiedProfile } from "@/lib/auth-session";
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -32,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = supabaseRef.current;
 
   useEffect(() => {
-    let alive = true, identity: string | null = null, generation = 0, sessionEventSeen = false;
+    let alive = true, identity: string | null = null, token: string | null = null, generation = 0, sessionEventSeen = false;
     let pending: { generation: number; promise: Promise<void> } | null = null;
     const controllers = new Set<AbortController>();
     function loadProfile(version = generation) {
@@ -40,16 +42,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const controller = new AbortController(); controllers.add(controller);
       const promise = (async () => {
         try {
-          const response = await fetch("/api/users/me", { cache: "no-store", signal: controller.signal });
+          const result = await verifiedProfile<AuthUser>(
+            () => fetch("/api/users/me", { cache: "no-store", signal: controller.signal }),
+            async () => {
+              const { data, error } = await supabase.auth.getUser();
+              if (error && temporaryAuthFailure(error)) throw new AuthUnavailableError();
+              return !error && !!data.user;
+            },
+          );
           if (!alive || version !== generation) return;
-          if (response.status === 401) { setUser(null); await supabase.auth.signOut(); return; }
-          if (!response.ok) throw new Error();
-          const me = await response.json();
-          if (!alive || version !== generation) return;
+          if (result.signedOut) { await supabase.auth.signOut({ scope: "local" }); return; }
           // The canonical id and permissions come from the server, never the
           // stale prisma_id/role in JWT metadata. This also prevents two loads
           // of every page (first with the old id, then with the current id).
-          setUser(me); setProfileError(null);
+          setUser(result.profile); setProfileError(null);
         } catch {
           if (alive && version === generation && !controller.signal.aborted) setProfileError("Confira sua conexão e tente novamente.");
         } finally {
@@ -60,28 +66,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })();
       pending = { generation: version, promise }; return promise;
     }
-    function receiveSession(sessionUser: { id: string } | null) {
+    function receiveSession(session: Session | null) {
       if (!alive) return;
-      if (!sessionUser) {
-        generation++; identity = null; clearLookups(); setUser(null); setProfileError(null); setIsLoading(false); return;
+      if (!session) {
+        generation++; identity = null; token = null; clearLookups(); setUser(null); setProfileError(null); setIsLoading(false); return;
       }
-      if (identity !== sessionUser.id) {
-        generation++; identity = sessionUser.id; clearLookups(); setUser(null); setProfileError(null); setIsLoading(true);
+      const changedUser = identity !== session.user.id;
+      if (changedUser || token !== session.access_token) {
+        generation++; identity = session.user.id; token = session.access_token;
+        controllers.forEach(controller => controller.abort());
+        if (changedUser) { clearLookups(); setUser(null); setProfileError(null); setIsLoading(true); }
       }
       void loadProfile();
     }
     retryRef.current = () => {
       setProfileError(null); setIsLoading(true);
       if (identity) void loadProfile();
-      else supabase.auth.getSession().then(({data:{session}})=>receiveSession(session?.user || null)).catch(()=>{if(alive){setProfileError("Confira sua conexão e tente novamente.");setIsLoading(false);}});
+      else supabase.auth.getSession().then(({data:{session},error})=>{ if (error && temporaryAuthFailure(error)) throw error; receiveSession(session); }).catch(()=>{if(alive){setProfileError("Confira sua conexão e tente novamente.");setIsLoading(false);}});
     };
-    supabase.auth.getSession().then(({ data: { session } }) => { if (!sessionEventSeen) receiveSession(session?.user || null); }).catch(() => { if (alive) { setProfileError("Confira sua conexão e tente novamente."); setIsLoading(false); } });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => { sessionEventSeen = true; receiveSession(session?.user || null); });
+    supabase.auth.getSession().then(({ data: { session }, error }) => { if (error && temporaryAuthFailure(error)) throw error; if (!sessionEventSeen) receiveSession(session); }).catch(() => { if (alive) { setProfileError("Confira sua conexão e tente novamente."); setIsLoading(false); } });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => { sessionEventSeen = true; receiveSession(session); });
     return () => { alive = false; generation++; controllers.forEach(controller => controller.abort()); subscription.unsubscribe(); };
   }, [supabase]);
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) { setProfileError("Não foi possível sair agora. Confira sua conexão e tente novamente."); return; }
     window.location.href = "/login";
   };
 

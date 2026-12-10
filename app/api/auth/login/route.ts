@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     where: { email: { equals: data.user.email ?? credentials.email, mode: "insensitive" } }, select: { id: true },
   });
   if (!account) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     return NextResponse.json({ error: "Email ou senha incorretos" }, { status: 401 });
   }
   return NextResponse.json({ ok: true });

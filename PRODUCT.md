@@ -8,6 +8,10 @@ The primary application addresses are `https://hadar.navyapp.com.br` and `https:
 
 The existing agency management app has separate Hadar and Insider instances. Each keeps its own branding, integrations and data. The client material form described below is enabled only for Insider.
 
+## Session continuity — both instances (10 December 2026)
+
+Signing out ends only the current browser session. Publication checks also clean up only their own sessions. A temporary Auth, network or database failure must remain a retryable availability error, rather than causing automatic logout. A profile 401 is checked with Auth and retried with current cookies before ending a confirmed invalid session; an older request cannot sign out a newer login. Renewed cookies and private cache headers must survive middleware redirects. API permissions continue to use the verified Auth account and the current database role; token lifetimes and session security settings are not relaxed.
+
 ## Client review, identity and documents — both instances (9 December 2026)
 
 In Clientes → Tráfego e relacionamento, users with client editing permission can select individual clients or all clients shown by the current search, then confirm a review status for the selection. Changing the search clears the selection. A batch accepts up to 500 clients. Applying a status records today's review date; Reiniciar conferência returns the selected clients to Não informado and clears their review date. Observations, channels, payment information, attachments and existing review history remain intact. The batch is atomic: if any selected client's operations version has changed or the client is no longer active, none of the changes apply; reload the table and select again.
