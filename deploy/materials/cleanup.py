@@ -28,7 +28,7 @@ def inventory(instance):
         command=['docker','run','--rm','-i','--network','host','--memory=256m','--env-file',instance['environmentFile'],instance['image'],'node']
     result=subprocess.run(command,input=CODE,text=True,capture_output=True,timeout=120,check=True)
     values=json.loads(result.stdout)
-    if not isinstance(values,list) or any(not isinstance(p,str) or not re.fullmatch(r'[a-f0-9]{16}/[a-f0-9-]{36}\.(jpg|png|webp|mp4)',p) for p in values):
+    if not isinstance(values,list) or any(not isinstance(p,str) or not re.fullmatch(r'[a-f0-9]{16}/[a-f0-9-]{36}\.(jpg|png|webp|mp4|bin)',p) for p in values):
         raise ValueError('Invalid protected material inventory')
     return set(values)
 

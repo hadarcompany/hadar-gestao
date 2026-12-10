@@ -1,23 +1,35 @@
 export const MATERIAL_MIMES: Record<string, string> = {
-  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4",
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "application/octet-stream": "bin",
 };
 export const MATERIAL_CHUNK = 8 * 1024 * 1024;
 export interface MaterialAsset { id: string; path: string; name: string; mime: string; bytes: number }
 export class MaterialError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
+/** Unknown formats remain original binary attachments, never inline documents. */
+export function materialMime(name: string, mime: string) {
+  const declared = mime.toLowerCase().split(";", 1)[0].trim();
+  const extensions: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", mp4: "video/mp4" };
+  const suffix = name.split(".").pop()?.toLowerCase() || "";
+  const inferred = Object.hasOwn(extensions, suffix) ? extensions[suffix] : undefined;
+  if (Object.hasOwn(MATERIAL_MIMES, declared) && declared !== "application/octet-stream") return declared;
+  if ((!declared || declared === "application/octet-stream") && inferred) return inferred;
+  return "application/octet-stream";
+}
 export function validateFiles(input: unknown): Array<{name: string; mime: string; bytes: number}> {
   if (!Array.isArray(input) || input.length > 10) throw new MaterialError("Envie até 10 arquivos por solicitação.");
   let total = 0;
   return input.map(file => {
-    if (!file || typeof file.name !== "string" || !Object.prototype.hasOwnProperty.call(MATERIAL_MIMES,file.mime) || !Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > (file.mime === "video/mp4" ? 200 : 20) * 1024 ** 2) {
-      throw new MaterialError("Use JPG, PNG ou WebP de até 20 MB e vídeos MP4 de até 200 MB.");
+    if (!file || typeof file.name !== "string" || typeof file.mime !== "string" || !Number.isSafeInteger(file.bytes) || file.bytes <= 0) {
+      throw new MaterialError("Selecione arquivos válidos e não vazios.");
     }
+    const mime = materialMime(file.name, file.mime);
+    if (file.bytes > (mime.startsWith("image/") ? 20 : 200) * 1024 ** 2) throw new MaterialError("Use arquivos de até 200 MB. Imagens JPG, PNG e WebP devem ter até 20 MB.");
     total += file.bytes;
     if (total > 500 * 1024 ** 2) throw new MaterialError("O total por envio deve ser de até 500 MB.");
     const name = file.name.replace(/[\x00-\x1f\x7f/\\]/g, "_").slice(0, 180).trim();
     if (!name) throw new MaterialError("Nome de arquivo inválido.");
-    return {name, mime: file.mime, bytes: file.bytes};
+    return {name, mime, bytes: file.bytes};
   });
 }
 export function materialAssignee(needsEditing: boolean, config: Record<string,string|undefined> = process.env) {

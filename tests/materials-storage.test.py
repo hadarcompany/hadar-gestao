@@ -6,6 +6,8 @@ import hmac
 import hashlib
 import io
 import unittest
+import threading
+import urllib.request
 from pathlib import Path
 
 spec=importlib.util.spec_from_file_location('materials',Path(__file__).resolve().parent.parent/'deploy/materials/server.py')
@@ -44,5 +46,36 @@ class StorageTest(unittest.TestCase):
    digest.update(part);self.store.chunk(d,index,len(part),io.BytesIO(part))
   result=self.store.complete(d);self.assertEqual(result['bytes'],size);self.assertEqual(result['sha256'],digest.hexdigest())
   self.assertEqual((self.store.folder(d)/'object').stat().st_size,size)
+ def test_48mb_mov_binary_transport_preserves_original_bytes(self):
+  # A chunked binary transport fixture, not a playable movie or the customer's file.
+  size=48*1024**2;d=self.data('application/octet-stream',size)
+  self.store.authorize(self.ticket(d),'upload');self.store.init(d);digest=hashlib.sha256()
+  for index,offset in enumerate(range(0,size,mod.spool.CHUNK)):
+   part=bytearray(min(mod.spool.CHUNK,size-offset))
+   if index==0:part[:12]=b'\x00\x00\x00\x14ftypqt  '
+   digest.update(part);self.store.chunk(d,index,len(part),io.BytesIO(part))
+  result=self.store.complete(d)
+  self.assertEqual(result['mime'],'application/octet-stream');self.assertEqual(result['bytes'],size)
+  self.assertEqual(result['sha256'],digest.hexdigest())
+  self.assertEqual(self.store.folder(d).joinpath('object').stat().st_size,size)
+ def test_arbitrary_content_is_only_authorized_as_binary(self):
+  payload=b'<html><script>not executed</script></html>'
+  d=self.data('application/octet-stream',len(payload));self.store.init(d);self.store.chunk(d,0,len(payload),io.BytesIO(payload))
+  self.assertEqual(self.store.complete(d)['sha256'],hashlib.sha256(payload).hexdigest())
+  for changes in [{'m':'text/html'},{'p':d['p'].replace('.bin','.html')},{'s':200*1024**2+1}]:
+   with self.assertRaises(mod.spool.Reject):self.store.authorize(self.ticket(d|changes),'upload')
+ def test_binary_read_is_a_download_even_for_active_document_content(self):
+  payload=b'<svg xmlns="http://www.w3.org/2000/svg"><script>not executed</script></svg>'
+  d=self.data('application/octet-stream',len(payload));self.store.init(d);self.store.chunk(d,0,len(payload),io.BytesIO(payload));self.store.complete(d)
+  server=mod.spool.Server(('127.0.0.1',0),mod.Handler);server.store=self.store
+  thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+  try:
+   token=self.ticket(d|{'a':'read'})
+   with urllib.request.urlopen('http://127.0.0.1:'+str(server.server_address[1])+'/v1/read?ticket='+token) as response:
+    self.assertEqual(response.headers['Content-Type'],'application/octet-stream')
+    self.assertEqual(response.headers['Content-Disposition'],'attachment')
+    self.assertIn('sandbox',response.headers['Content-Security-Policy'])
+    self.assertEqual(response.read(),payload)
+  finally:server.shutdown();server.server_close();thread.join()
 
 if __name__=='__main__':unittest.main()
