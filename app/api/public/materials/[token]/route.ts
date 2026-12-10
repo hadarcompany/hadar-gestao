@@ -4,6 +4,8 @@ import { getMaterialLink, startMaterialSubmission, completeMaterialSubmission, m
 import { MaterialError } from "@/lib/materials/policy";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Finalization hashes and assembles originals on the storage service, not in memory.
+export const maxDuration = 120;
 type Params={params:Promise<{token:string}>};
 export async function GET(_req:NextRequest,{params}:Params) {
   try {const {token}=await params, link=await getMaterialLink(token);return Response.json({company:link.client?.name || ""},{headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});}

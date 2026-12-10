@@ -2,6 +2,8 @@ export const MATERIAL_MIMES: Record<string, string> = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "application/octet-stream": "bin",
 };
 export const MATERIAL_CHUNK = 8 * 1024 * 1024;
+export const MATERIAL_MAX_FILE = 1024 ** 3;
+export const MATERIAL_MAX_TOTAL = 2 * 1024 ** 3;
 export interface MaterialAsset { id: string; path: string; name: string; mime: string; bytes: number }
 export class MaterialError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -24,9 +26,9 @@ export function validateFiles(input: unknown): Array<{name: string; mime: string
       throw new MaterialError("Selecione arquivos válidos e não vazios.");
     }
     const mime = materialMime(file.name, file.mime);
-    if (file.bytes > (mime.startsWith("image/") ? 20 : 200) * 1024 ** 2) throw new MaterialError("Use arquivos de até 200 MB. Imagens JPG, PNG e WebP devem ter até 20 MB.");
+    if (file.bytes > MATERIAL_MAX_FILE) throw new MaterialError("Cada arquivo deve ter até 1 GB. Reduza o arquivo ou envie um link para a equipe.");
     total += file.bytes;
-    if (total > 500 * 1024 ** 2) throw new MaterialError("O total por envio deve ser de até 500 MB.");
+    if (total > MATERIAL_MAX_TOTAL) throw new MaterialError("O total por envio deve ser de até 2 GB. Divida os arquivos em mais de um envio.");
     const name = file.name.replace(/[\x00-\x1f\x7f/\\]/g, "_").slice(0, 180).trim();
     if (!name) throw new MaterialError("Nome de arquivo inválido.");
     return {name, mime, bytes: file.bytes};

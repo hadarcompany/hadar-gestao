@@ -10,7 +10,8 @@ export function materialTicket(asset: MaterialAsset, action: string) {
   const {secret} = config();
   const ext = Object.hasOwn(MATERIAL_MIMES, asset.mime) ? MATERIAL_MIMES[asset.mime] : undefined;
   if (!ext || !new RegExp(`^[a-f0-9]{16}/[a-f0-9-]{36}\\.${ext}$`).test(asset.path)) throw new MaterialError("Arquivo inválido.");
-  const payload = Buffer.from(JSON.stringify({i: process.env.MATERIALS_STORAGE_TENANT || (process.env.INSTANCE_BRAND === "insider" ? "insider-materials" : "hadar-materials"), p: asset.path, s: asset.bytes, m: asset.mime, a: action, e: Math.floor(Date.now()/1000) + (action === "upload" ? 7200 : action === "read" ? 3600 : 300)})).toString("base64url");
+  const name = asset.name.replace(/[\x00-\x1f\x7f/\\]/g, "_").slice(0,180).trim() || "arquivo";
+  const payload = Buffer.from(JSON.stringify({i: process.env.MATERIALS_STORAGE_TENANT || (process.env.INSTANCE_BRAND === "insider" ? "insider-materials" : "hadar-materials"), p: asset.path, s: asset.bytes, m: asset.mime, ...(action === "read" ? {n:name} : {}), a: action, e: Math.floor(Date.now()/1000) + (action === "upload" ? 7200 : action === "read" ? 3600 : 300)})).toString("base64url");
   return payload + "." + createHmac("sha256", secret).update(payload).digest("base64url");
 }
 function endpoint(action: string) { return new URL(`v1/${action}`, config().url.toString().replace(/\/?$/, "/")); }

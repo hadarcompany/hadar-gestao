@@ -24,6 +24,14 @@ export async function GET(req: NextRequest, { params: routeParams }: { params: P
 
   const stored = parseMaterialReference(attachment.data);
   if (stored) {
+    // Large originals bypass the application proxy's execution/response limits.
+    // Authorization and task ownership above still run before issuing a short-lived URL.
+    if (stored.bytes > 200 * 1024 ** 2) {
+      const response = NextResponse.redirect(materialRead({...stored, name:attachment.fileName}), 307);
+      response.headers.set("Cache-Control", "private, no-store");
+      response.headers.set("Referrer-Policy", "no-referrer");
+      return response;
+    }
     const upstream=await fetch(materialRead(stored),{cache:"no-store",redirect:"error",headers:req.headers.has("range")?{Range:req.headers.get("range")!}:{},signal:AbortSignal.timeout(45000)});
     if(!upstream.ok) return NextResponse.json({error:"Arquivo temporariamente indisponível."},{status:503});
     const inline=req.nextUrl.searchParams.get("inline")==="1" && ["image/jpeg","image/png","image/webp"].includes(attachment.mimeType);
