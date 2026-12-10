@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { primaryPageRedirect, publicOrigin } from "./lib/public-url";
 import { trialDenial } from "./lib/instance-trial";
 import { isPublicLegalPage } from "./lib/public-legal";
+import { temporaryAuthFailure } from "./lib/auth-session";
 
 export async function middleware(request: NextRequest) {
   const primary = primaryPageRedirect(request.url, request.method);
@@ -40,7 +41,7 @@ export async function middleware(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headersToSet = {}) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
@@ -48,6 +49,7 @@ export async function middleware(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           );
+          Object.entries(headersToSet).forEach(([name, value]) => supabaseResponse.headers.set(name, value));
         },
       },
     }
@@ -55,8 +57,16 @@ export async function middleware(request: NextRequest) {
 
   // Verify the signature and expiry with the project signing keys. API handlers
   // still fetch the current Auth account and current database permissions.
-  const { data: verified } = await supabase.auth.getClaims();
+  const { data: verified, error } = await supabase.auth.getClaims();
   const user = verified?.claims;
+  function withSession(response: NextResponse) {
+    supabaseResponse.cookies.getAll().forEach(cookie => response.cookies.set(cookie));
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Pragma", "no-cache");
+    response.headers.set("Expires", "0");
+    return response;
+  }
+  if (error && temporaryAuthFailure(error)) return withSession(new NextResponse("Não foi possível validar sua sessão agora. Tente novamente em instantes.", { status: 503, headers: { "Retry-After": "5" } }));
 
   const pathname = request.nextUrl.pathname;
   const isLoginPage = pathname === "/login";
@@ -72,18 +82,18 @@ export async function middleware(request: NextRequest) {
     if (!user && !isLoginPage) {
       const url = new URL(request.nextUrl.pathname + request.nextUrl.search, publicOrigin(request.url));
       url.pathname = "/login";
-      return NextResponse.redirect(url);
+      return withSession(NextResponse.redirect(url));
     }
 
     if (user && isLoginPage) {
       const url = new URL(request.nextUrl.pathname + request.nextUrl.search, publicOrigin(request.url));
       url.pathname = "/";
-      return NextResponse.redirect(url);
+      return withSession(NextResponse.redirect(url));
     }
   }
 
   if (pathname.startsWith("/api/social/")) supabaseResponse.headers.set("Cache-Control", "private, no-store");
-  return supabaseResponse;
+  return withSession(supabaseResponse);
 }
 
 export const config = {
