@@ -215,7 +215,7 @@ export function TaskRow({
             onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setEditingTitle(true); } }}
             title={`${task.title} · Clique para renomear`}
             className={cn(
-              "min-w-0 flex-1 whitespace-normal break-words text-left font-medium cursor-text rounded px-0.5 -mx-0.5 hover:bg-white hover:ring-1 hover:ring-gray-200",
+              "min-w-0 flex-1 whitespace-normal break-words text-left font-medium cursor-text rounded px-0.5 -mx-0.5 hover:bg-gray-100 hover:ring-1 hover:ring-gray-200",
               isDone ? "text-gray-600 line-through" : "text-gray-800"
             )}
           >
