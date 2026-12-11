@@ -50,7 +50,86 @@ html[data-brand="hadar"][data-theme="dark"] [data-task-status="APPROVED"] { colo
 html[data-brand="hadar"][data-theme="dark"] [data-task-status="COMPLETED"] { color: #71E0B8; background: #103C36; }
 html[data-brand="hadar"][data-theme="dark"] [data-task-status="CANCELLED"] { color: #FF9CAC; background: #431F35; }
 
-.navy-dashboard { display: grid; gap: 36px; padding-bottom: 24px; }
+.navy-dashboard { display: grid; gap: 20px; padding-bottom: 24px; }
+.navy-overview { display: grid; gap: 16px; }
+.navy-overview-pair { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(235px, 1fr); gap: 16px; }
+.navy-daily-phrase {
+  padding: clamp(22px, 3.4vw, 38px);
+  min-height: 256px;
+  color: #fff;
+  border-radius: 22px;
+  background: linear-gradient(90deg, #100926ba, #10092666), #201040 url("/brand/navy/kv-feixe.jpg") center 46% / cover;
+}
+.navy-daily-phrase > p { color: #eee4ff; font-size: 13px; }
+.navy-daily-phrase h2 { margin-top: 14px; font-size: clamp(25px, 3vw, 37px); line-height: 1.16; font-weight: 650; }
+.navy-daily-phrase blockquote { margin: 14px 0 22px; max-width: 32ch; color: #f6efff; font-size: clamp(17px, 2vw, 22px); line-height: 1.4; }
+.navy-phrase-controls { display: flex; gap: 8px; }
+.navy-phrase-controls button { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #b89cf3; border-radius: 10px; background: #2c1855; }
+.navy-phrase-controls button:hover { background: #492882; }
+.navy-overview-panel, .navy-overview-metrics > div, .navy-expandable { border: 1px solid var(--social-edge); background: var(--social-surface); border-radius: 18px; }
+.navy-overview-panel { padding: 20px; min-width: 0; }
+.navy-overview-panel h2 { color: var(--foreground); font-size: 17px; font-weight: 650; }
+.navy-overview-panel p, .navy-agenda-list span { color: rgb(var(--gray-600)); font-size: 13px; line-height: 1.5; }
+.navy-week-value { display: flex; align-items: center; gap: 16px; margin: 18px 0 4px; }
+.navy-week-value strong { font-size: 26px; font-weight: 650; color: var(--foreground); }
+.navy-week-value span { font-size: 12px; color: rgb(var(--gray-700)); }
+.navy-week-ring { width: 55px; height: 55px; flex: 0 0 55px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--social-primary) var(--week-progress), var(--social-edge) 0); }
+.navy-week-ring span { display: grid; place-items: center; width: 43px; height: 43px; border-radius: 50%; background: var(--social-surface); font-size: 12px; font-weight: 600; }
+.navy-week-types { display: grid; gap: 10px; margin-top: 16px; }
+.navy-week-types li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 10px; font-size: 12px; color: rgb(var(--gray-700)); }
+.navy-overview-panel .navy-week-types progress { grid-column: 1 / -1; margin: 0; height: 7px; }
+.navy-week-types progress { appearance: none; border: 0; border-radius: 10px; background: var(--social-well); overflow: hidden; }
+.navy-week-types progress::-webkit-progress-bar { background: var(--social-well); border-radius: 10px; }
+.navy-week-types progress::-webkit-progress-value { background: var(--social-primary); border-radius: 10px; }
+.navy-week-types progress::-moz-progress-bar { background: var(--social-primary); border-radius: 10px; }
+.navy-overview-panel progress { width: 100%; height: 9px; margin: 16px 0 8px; accent-color: var(--social-primary); }
+.navy-week-note { margin-top: 10px; }
+.navy-overview-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 12px; }
+.navy-overview-metrics > div { min-width: 0; padding: 17px 19px; }
+.navy-overview-metrics dt { font-size: 13px; color: rgb(var(--gray-600)); }
+.navy-overview-metrics dd { font-size: 29px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.navy-overview-metrics > div:first-child { background: #211442; color: #fff; border-color: #39245b; }
+.navy-overview-metrics > div:first-child dt { color: #eee4ff; }
+.navy-trend-chart { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 5px; margin-top: 13px; }
+.navy-trend-chart li { display: grid; gap: 5px; justify-items: center; font-size: 11px; color: rgb(var(--gray-600)); font-variant-numeric: tabular-nums; }
+.navy-trend-column { height: 128px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 4px; border-bottom: 1px solid var(--social-edge); }
+.navy-trend-column i { display: block; width: min(25px,72%); background: rgb(var(--gray-300)); border-radius: 4px 4px 0 0; }
+.navy-trend-column[data-current=true] i { background: var(--social-primary); }
+.team-channel { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; text-align: left; font-size: 14px; border-radius: 8px; color: rgb(var(--gray-700)); }
+.team-channel:hover { background: rgb(var(--gray-100)); }
+.team-channel-active, .team-channel-active:hover { background: var(--social-well); color: var(--social-accent-ink); font-weight: 600; }
+.calendar-planner-scroller { overflow-x: auto; overscroll-behavior-x: contain; }
+.calendar-planner-head, .calendar-planner-lane { display: grid; grid-template-columns: 160px repeat(7,minmax(152px,1fr)); }
+.calendar-planner-person, .calendar-planner-date, .calendar-planner-cell { border-bottom: 1px solid var(--social-edge); padding: 10px; }
+.calendar-planner-head { background: var(--social-surface); color: var(--foreground); }
+.calendar-planner-person { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; gap: 8px; border-right: 1px solid var(--social-edge); background: var(--social-surface); font-size: 13px; }
+.calendar-planner-date { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; }
+.calendar-planner-date time { color: rgb(var(--gray-600)); }
+.calendar-planner-cell { display: grid; align-content: start; gap: 6px; min-height: 55px; border-right: 1px solid var(--social-edge); background: var(--social-well); }
+.calendar-planner-cell:nth-child(n+7) { background: var(--background); }
+.calendar-planner-date[data-today=true] { box-shadow: inset 0 -2px var(--social-primary); }
+@media (min-width: 768px) { .calendar-planner { min-width: 1224px; } }
+@media (max-width: 767px) {
+  .calendar-planner-head { display: none; }
+  .calendar-planner-lane { grid-template-columns: minmax(0,1fr); }
+  .calendar-planner-person { position: static; border-right: 0; }
+  .calendar-planner-cell { border-right: 0; }
+  .calendar-planner-cell-empty { display: none; }
+}
+.navy-agenda-list { display: grid; margin-top: 6px; }
+.navy-agenda-list li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--social-edge); }
+.navy-agenda-list li:last-child { border-bottom: 0; }
+.navy-agenda-list strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.navy-expandable > summary { display: flex; cursor: pointer; list-style: none; justify-content: space-between; align-items: center; gap: 14px; padding: 17px 20px; }
+.navy-expandable > summary::-webkit-details-marker { display: none; }
+.navy-expandable > summary strong, .navy-expandable > summary small { display: block; }
+.navy-expandable > summary small { margin-top: 4px; color: rgb(var(--gray-600)); font-size: 13px; }
+.navy-expandable[open] > summary { border-bottom: 1px solid var(--social-edge); }
+.navy-expandable[open] > summary svg { transform: rotate(180deg); }
+.navy-expandable-body { padding: 16px; }
+@media (max-width: 850px) { .navy-overview-pair { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 540px) { .navy-overview-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } .navy-overview-panel { padding: 15px; } .navy-trend-chart { gap: 2px; } }
+@media (max-width: 540px) { .navy-page-heading .navy-section-actions { width: 100%; justify-content: start; } }
 .navy-inline-loading { display: flex; min-height: 148px; align-items: center; justify-content: center; flex-direction: column; gap: 12px; padding: 24px; color: rgb(var(--gray-600)); font-size: 13px; text-align: center; }
 .navy-inline-loading img { width: 112px; height: auto; }
 .navy-inline-loading-track { display: block; width: 72px; height: 2px; background: var(--social-edge); overflow: hidden; border-radius: 2px; }

@@ -12,6 +12,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { TaskRow } from "@/components/tasks/task-row";
 import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
+import { CreateTaskModal } from "@/components/tasks/create-task-modal";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { CommercialPanel } from "@/components/dashboard/commercial-panel";
 import { getCurrentWeekRange, formatDateBR, formatDayMonthBR } from "@/lib/dates";
@@ -43,6 +44,7 @@ export default function DashboardPage() {
   const [users, setUsers] = useState<{ id: string; name: string; image?: string | null }[]>([]);
   const [clients, setClients] = useState<{ id: string; name: string; image?: string | null }[]>([]);
   const [selectedTask, setSelectedTask] = useState<TaskData | null>(null);
+  const [creatingTask, setCreatingTask] = useState(false);
   const lookupTaskId = brand === "hadar" ? selectedTask?.id : null;
   const defaultRangeRef = useRef(range);
   const [refreshError,setRefreshError]=useState('');
@@ -82,10 +84,10 @@ export default function DashboardPage() {
 
   useEffect(() => {
     // Navy needs these selectors only when task details are opened.
-    if (brand === "hadar" && !lookupTaskId) return;
+    if (brand === "hadar" && !lookupTaskId && !creatingTask) return;
     lookupJson("/api/users").then(setUsers);
     lookupJson("/api/clients?view=lookup").then((d) => setClients(d.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))));
-  }, [brand, lookupTaskId]);
+  }, [brand, lookupTaskId, creatingTask]);
 
   useEffect(() => { fetchData(range.from, range.to); }, [range, fetchData]);
   useEffect(() => { void fetchFinance(); }, [fetchFinance]);
@@ -152,7 +154,9 @@ export default function DashboardPage() {
     financialSummary={financialSummary} financialVisible={financialVisible} financialLoading={financialLoading} financialError={financialError} onRetryFinance={() => void fetchFinance()}
     onRangeChange={handleRangeChange} onResetRange={resetToCurrentWeek} refreshError={refreshError}
     financeSyncing={financeSyncing} syncNotice={syncNotice} onSyncFinance={() => void syncFinance()}
-    onOpenTask={setSelectedTask} onTaskUpdated={handleRowUpdated} />{taskModal}</>;
+    onOpenTask={setSelectedTask} onTaskUpdated={handleRowUpdated} onNewTask={() => setCreatingTask(true)} />{taskModal}
+    {creatingTask && <CreateTaskModal open onClose={() => setCreatingTask(false)} onCreated={() => fetchData(range.from, range.to)} users={users} clients={clients} />}
+  </>;
 
   return (
     <div className="min-h-screen bg-transparent w-full">

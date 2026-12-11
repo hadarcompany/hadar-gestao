@@ -46,10 +46,14 @@ export async function signedMedia(asset: SocialMedia) {
       "A mídia foi removida ou ainda não está disponível.",
       410,
     );
+  return signAvailableSocialAsset(record);
+}
+
+export async function signAvailableSocialAsset(record: Parameters<typeof vpsRead>[0] & { storageProvider: string }) {
   if (record.storageProvider === "VPS") return vpsRead(record);
   const { data, error } = await createSupabaseAdminClient()
     .storage.from(SOCIAL_BUCKET)
-    .createSignedUrl(asset.path, 3600);
+    .createSignedUrl(record.path, 3600);
   if (error || !data)
     throw new SocialError("Não foi possível carregar a mídia.", 503);
   return data.signedUrl;
