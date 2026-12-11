@@ -20,6 +20,8 @@ Publicações → Prévia do feed → Planejamento stores static artwork and Ree
 
 Hadar's Minha semana shows completed tasks attributed to their assignees and transfers recorded by the person who performed them. The weekly task opens Friday and is due at 17:00 in São Paulo. The dashboard report defaults to the previous week and is visible to administrators. Configurações → Travamento do aplicativo controls whether an overdue response blocks work. The lock also applies to administrators, who can still reach its setting during an interruption. A written submission completes the task and releases the week. These changes apply only to the Hadar instance.
 
+Each member justifies every open task assigned to them with a due date through Friday, including older open work. A review submitted late also includes tasks completed after the Friday cutoff. The review saves the task title, client, due date and explanation together so administrators can read the submitted record in the weekly report. Historical reviews written before this change remain readable.
+
 ## Session continuity — both instances (10 December 2026)
 
 Signing out ends only the current browser session. Publication checks also clean up only their own sessions. A temporary Auth, network or database failure must remain a retryable availability error, rather than causing automatic logout. A profile 401 is checked with Auth and retried with current cookies before ending a confirmed invalid session; an older request cannot sign out a newer login. Renewed cookies and private cache headers must survive middleware redirects. API permissions continue to use the verified Auth account and the current database role; token lifetimes and session security settings are not relaxed.

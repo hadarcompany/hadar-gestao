@@ -4,6 +4,7 @@ import { guardApiRequest } from "../lib/api-guard";
 import { checkinWeeks, validCheckinWeek, weeklyPeriod } from "../lib/weekly-checkin";
 import { FeedFormat, feedImageType } from "../lib/social/feed-planning";
 import { loadRouteModule } from "./helpers/route-module";
+import { weeklyOverdueCutoff, type WeeklyOverdueTask } from "../lib/weekly-overdue";
 
 test("prazo de sexta às 17h de Brasília permanece devido sábado e segunda", () => {
   const cases = [
@@ -46,7 +47,7 @@ test("uma resposta pendente só pode ser resolvida enviando a semana exigida", a
     "@/lib/supabase/get-server-auth": { getServerAuth: async () => who },
     "@/lib/prisma": { prisma: { $transaction: (work: (db: typeof tx) => unknown) => work(tx) } },
     "@/lib/instance-brand": { instanceBrand: () => "hadar" },
-    "@/lib/weekly-checkin-server": {},
+    "@/lib/weekly-checkin-server": { weeklyOverdueByMember: async () => new Map() },
   });
   const answer = (week: string, difficulties = "Nenhuma") => route.POST(new Request("https://example.invalid/api/weekly-reviews", {
     method: "POST", body: JSON.stringify({ week, howWasWeek: "Boa", difficulties, improvements: "Ajustar prazos" }),
@@ -57,6 +58,57 @@ test("uma resposta pendente só pode ser resolvida enviando a semana exigida", a
   assert.equal(response.status, 201);
   assert.equal((await response.json()).tasksCompleted, 4);
   assert.equal(completion.where.id, "weekly-review:2026-12-07:user");
+});
+
+test("o recorte usa as datas de Brasília e inclui as entregas da sexta no fechamento", () => {
+  const thursday = weeklyOverdueCutoff("2026-12-07", new Date("2026-12-11T02:00:00Z"));
+  assert.equal(thursday.dueBefore.toISOString(), "2026-12-10T00:00:00.000Z");
+  const friday = weeklyOverdueCutoff("2026-12-07", new Date("2026-12-11T12:00:00Z"));
+  assert.equal(friday.dueBefore.toISOString(), "2026-12-12T00:00:00.000Z");
+  assert.equal(friday.deadlinePassed, false);
+  const monday = weeklyOverdueCutoff("2026-12-07", new Date("2026-12-14T12:00:00Z"));
+  assert.equal(monday.asOf.toISOString(), "2026-12-11T20:00:00.000Z");
+  assert.equal(monday.dueBefore.toISOString(), "2026-12-12T00:00:00.000Z");
+  assert.equal(monday.deadlinePassed, true);
+});
+
+test("a revisão só libera depois de justificar cada tarefa e salva a identificação do lançamento", async () => {
+  const mockWeek = { week: "2026-12-07", open: true };
+  const tasks: WeeklyOverdueTask[] = [
+    { id: "traffic", title: "Revisar o tráfego pago", clientName: "Cliente 1", dueOn: "2026-12-11", completedLate: false, reason: null },
+    { id: "content", title: "Revisar o roteiro", clientName: null, dueOn: "2026-12-10", completedLate: false, reason: null },
+  ];
+  let completed = 0;
+  const tx = {
+    $executeRaw: async () => 1,
+    task: { count: async () => 4, updateMany: async () => { completed++; } },
+    weeklyReview: { findFirst: async () => null, create: async ({ data }: { data: unknown }) => data },
+  };
+  const route = loadRouteModule("app/api/weekly-reviews/route.ts", {
+    "@/lib/api-guard": { guardApiRequest: async () => null },
+    "@/lib/supabase/get-server-auth": { getServerAuth: async () => ({ id: "felipe", weeklyCheckin: { pendingWeek: mockWeek.week } }) },
+    "@/lib/prisma": { prisma: { $transaction: (work: (db: typeof tx) => unknown) => work(tx) } },
+    "@/lib/instance-brand": { instanceBrand: () => "hadar" },
+    "@/lib/weekly-checkin": { CHECKIN_TASK_PREFIX: "weekly-review:", checkinTaskId: () => "review", checkinWeeks: () => mockWeek, validCheckinWeek, weeklyPeriod },
+    "@/lib/weekly-checkin-server": { weeklyOverdueByMember: async (_week: string, ids: string[], db: typeof tx) => {
+      assert.equal(ids.join(), "felipe");
+      assert.equal(db, tx);
+      return new Map([["felipe", tasks]]);
+    } },
+  });
+  const answer = (overdueReasons: Record<string, string>) => route.POST(new Request("https://example.invalid/api/weekly-reviews", {
+    method: "POST", body: JSON.stringify({ week: mockWeek.week, howWasWeek: "Boa", difficulties: "Nenhuma", improvements: "Ajustar prazos", overdueReasons }),
+  }));
+  const invalid = await answer({ traffic: " ", content: "Recebi o roteiro após o prazo" });
+  assert.equal(invalid.status, 422);
+  assert.deepEqual((await invalid.json()).missingTaskIds, ["traffic"]);
+  assert.equal(completed, 0);
+  const valid = await answer({ traffic: " Aguardando acesso à conta de anúncios ", content: "Recebi o roteiro após o prazo", anotherUserTask: "Não registrar" });
+  assert.equal(valid.status, 201);
+  const saved = (await valid.json()).overdueTasks;
+  assert.equal(saved.length, 2);
+  assert.deepEqual(saved[1], { ...tasks[0], reason: "Aguardando acesso à conta de anúncios" });
+  assert.equal(completed, 1);
 });
 
 test("planejamento aceita arte e capa sem consultar uma conta conectada", async () => {

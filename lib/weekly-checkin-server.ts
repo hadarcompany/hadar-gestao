@@ -1,6 +1,9 @@
 import { prisma } from "./prisma";
 import { instanceBrand } from "./instance-brand";
 import { CHECKIN_TASK_PREFIX, checkinTaskId, checkinWeeks, WEEKLY_CHECKIN_SETTING, weeklyPeriod } from "./weekly-checkin";
+import { dateKeyFromDate } from "./dates";
+import { weeklyOverdueCutoff, type WeeklyOverdueTask } from "./weekly-overdue";
+import type { Prisma } from "@prisma/client";
 
 export type CheckinSettings = { startedWeek: string; enabledSince: string | null; createdById: string };
 
@@ -33,6 +36,44 @@ export async function weeklyActivity(week: string, userId?: string) {
       recipients: event.toUserIds.map(id => names.get(id)).filter((name): name is string => !!name),
     })),
   };
+}
+
+export async function weeklyOverdueByMember(
+  week: string, userIds: string[], database: Pick<Prisma.TransactionClient, "task"> = prisma, now = new Date(),
+) {
+  const grouped = new Map<string, WeeklyOverdueTask[]>();
+  if (!userIds.length) return grouped;
+  const { dueBefore, asOf, deadlinePassed } = weeklyOverdueCutoff(week, now);
+  const assignment = { userId: { in: userIds }, assignedAt: { lte: asOf } };
+  const rows = await database.task.findMany({
+    where: {
+      dueDate: { lt: dueBefore }, createdAt: { lte: asOf },
+      NOT: { id: { startsWith: CHECKIN_TASK_PREFIX } },
+      assignees: { some: assignment },
+      OR: [
+        { status: { notIn: ["COMPLETED", "CANCELLED"] } },
+        ...(deadlinePassed ? [{ status: "COMPLETED" as const, completedAt: { gt: asOf } }] : []),
+      ],
+    },
+    select: {
+      id: true, title: true, dueDate: true, status: true, client: { select: { name: true } },
+      assignees: { where: assignment, select: { userId: true } },
+    },
+    orderBy: [{ dueDate: "asc" }, { title: "asc" }, { id: "asc" }],
+  });
+  for (const task of rows) {
+    if (!task.dueDate) continue;
+    const row: WeeklyOverdueTask = {
+      id: task.id, title: task.title, dueOn: dateKeyFromDate(task.dueDate), clientName: task.client?.name ?? null,
+      completedLate: task.status === "COMPLETED", reason: null,
+    };
+    for (const { userId } of task.assignees) {
+      const tasks = grouped.get(userId) ?? [];
+      tasks.push(row);
+      grouped.set(userId, tasks);
+    }
+  }
+  return grouped;
 }
 
 /** One visible task per member and week, safe when the worker retries. */

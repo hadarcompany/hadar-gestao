@@ -936,6 +936,7 @@ model WeeklyReview {
   difficulties   String
   improvements   String
   tasksCompleted Int      @default(0)
+  overdueTasks   Json?
 
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
