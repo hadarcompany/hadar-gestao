@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Clapperboard, Grid3X3, ImagePlus, X } from "lucide-react";
-import { buttonClass, ErrorNotice, fieldClass, Field, primaryClass } from "@/components/workflows/controls";
+import { buttonClass, ErrorNotice, fieldClass, Field } from "@/components/workflows/controls";
+import s from "@/app/(authenticated)/publicacoes/social.module.css";
 import { FEED_IMAGE_MAX_BYTES, FEED_IMAGE_TYPES, feedFormats, type FeedFormat, type PlannedPost } from "@/lib/social/feed-planning";
 import { api, dayKey } from "./shared";
 
@@ -86,7 +87,7 @@ export default function FeedPlanner({ clientId, clientName, editable, month, set
         <h2 id="feed-planner-title" className="flex items-center gap-2 break-words text-lg font-semibold text-gray-900"><Grid3X3 size={18} className="shrink-0" />Feed de {clientName}</h2>
         <p className="mt-1 text-sm text-gray-600">Organize artes e capas antes de publicar.</p>
       </div>
-      {editable && <button type="button" className={primaryClass} onClick={() => setEditor({})}><ImagePlus size={16} /> Adicionar à prévia</button>}
+      {editable && <button type="button" className={s.primary} onClick={() => setEditor({})}><ImagePlus size={16} /> Adicionar à prévia</button>}
     </header>
     <div className="p-3 sm:p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -134,7 +135,10 @@ function PreviewEditor({ clientId, item, src, month, editable, close, refresh }:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState(false);
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    dialog.current?.showModal();
+    dialog.current?.querySelector<HTMLInputElement>("input[name=title]")?.focus();
+  }, []);
   useEffect(() => {
     if (!file) { setLocalImage(""); return; }
     const url = URL.createObjectURL(file);
@@ -197,7 +201,7 @@ function PreviewEditor({ clientId, item, src, month, editable, close, refresh }:
           <button type="button" className={`${buttonClass} !text-red-700`} disabled={busy} onClick={() => void remove()}>Confirmar remoção</button>
         </div> : <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-3">
           {item && <button type="button" disabled={busy} onClick={() => setRemoving(true)} className={`${buttonClass} !text-red-700`}>Remover</button>}
-          <button type="submit" disabled={busy} className={`${primaryClass} ml-auto`}>{busy ? "Salvando…" : "Salvar na prévia"}</button>
+          <button type="submit" disabled={busy} className={`${s.primary} ml-auto`}>{busy ? "Salvando…" : "Salvar na prévia"}</button>
         </div>}
       </form>}
     </div>
