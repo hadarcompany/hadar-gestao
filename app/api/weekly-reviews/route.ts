@@ -7,7 +7,14 @@ import { startOfWeek } from "date-fns";
 import { instanceBrand } from "@/lib/instance-brand";
 import { addDaysToKey } from "@/lib/dates";
 import { CHECKIN_TASK_PREFIX, checkinTaskId, checkinWeeks, validCheckinWeek, weeklyPeriod } from "@/lib/weekly-checkin";
-import { weeklyActivity } from "@/lib/weekly-checkin-server";
+import { weeklyActivity, weeklyOverdueByMember } from "@/lib/weekly-checkin-server";
+import { applyOverdueReasons, mergeOverdueTasks, savedOverdueTasks } from "@/lib/weekly-overdue";
+
+const legacyReviewFields = {
+  id: true, weekStart: true, howWasWeek: true, difficulties: true, improvements: true,
+  tasksCompleted: true, userId: true, createdAt: true, updatedAt: true,
+  user: { select: { id: true, name: true } },
+} as const;
 
 export async function GET(req: NextRequest) {
   const auth = await getServerAuth();
@@ -27,14 +34,17 @@ export async function GET(req: NextRequest) {
     const pendingWeek = auth.weeklyCheckin?.pendingWeek ?? null;
     const canSubmit = (!pendingWeek || week === pendingWeek) &&
       ((week === current.week && current.open) || week === addDaysToKey(current.week, -7) || week === pendingWeek);
-    const [mine, actions] = await Promise.all([
+    const [mine, actions, overdue] = await Promise.all([
       prisma.weeklyReview.findFirst({ where: { weekStart: { gte: start, lt: nextDay }, userId: auth.id }, orderBy: { updatedAt: "desc" } }),
       weeklyActivity(week, auth.id),
+      weeklyOverdueByMember(week, [auth.id]),
     ]);
+    const saved = savedOverdueTasks(mine?.overdueTasks);
     return NextResponse.json({
       week, pendingWeek, canSubmit, mine, currentWeek: current.week,
       completed: actions.completed.map(({ id, title, completedAt }) => ({ id, title, completedAt })),
       transfers: actions.transfers,
+      overdueTasks: mine && week !== current.week ? saved : mergeOverdueTasks(saved, overdue.get(auth.id) || []),
     });
   }
 
@@ -45,7 +55,7 @@ export async function GET(req: NextRequest) {
 
   const reviews = await prisma.weeklyReview.findMany({
     where,
-    include: { user: { select: { id: true, name: true } } },
+    select: legacyReviewFields,
     orderBy: { weekStart: "desc" },
   });
 
@@ -75,19 +85,33 @@ export async function POST(req: NextRequest) {
     const review = await prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${checkinTaskId(week, auth.id)}))`;
       const previous = await tx.weeklyReview.findFirst({ where: { userId: auth.id, weekStart: { gte: start, lt: nextDay } }, orderBy: { updatedAt: "desc" } });
+      const savedOverdue = savedOverdueTasks(previous?.overdueTasks);
+      const currentOverdue = previous && week !== current.week
+        ? []
+        : (await weeklyOverdueByMember(week, [auth.id], tx)).get(auth.id) || [];
+      const { rows, invalid } = applyOverdueReasons(mergeOverdueTasks(savedOverdue, currentOverdue), body.overdueReasons);
+      if (invalid.length) return { invalid, overdueTasks: rows };
       const tasksCompleted = await tx.task.count({
         where: { status: "COMPLETED", completedAt: activity, assignees: { some: { userId: auth.id } }, NOT: { id: { startsWith: CHECKIN_TASK_PREFIX } } },
       });
-      const data = { howWasWeek: howWasWeek.trim(), difficulties: difficulties.trim(), improvements: improvements.trim(), tasksCompleted };
+      const data = {
+        howWasWeek: howWasWeek.trim(), difficulties: difficulties.trim(), improvements: improvements.trim(), tasksCompleted,
+        // Keep old answers identifiable when a historical review is edited.
+        ...(previous && week !== current.week && !savedOverdue ? {} : { overdueTasks: rows }),
+      };
       const saved = previous ? await tx.weeklyReview.update({ where: { id: previous.id }, data })
         : await tx.weeklyReview.create({ data: { ...data, userId: auth.id, weekStart: start } });
       await tx.task.updateMany({
         where: { id: checkinTaskId(week, auth.id), status: { not: "COMPLETED" } },
         data: { status: "COMPLETED", completedAt: new Date() },
       });
-      return saved;
+      return { saved };
     });
-    return NextResponse.json(review, { status: 201 });
+    if ("invalid" in review) return NextResponse.json({
+      error: "Informe uma justificativa de até 1.000 caracteres para cada tarefa indicada.",
+      overdueTasks: review.overdueTasks, missingTaskIds: review.invalid,
+    }, { status: 422 });
+    return NextResponse.json(review.saved, { status: 201 });
   }
 
   const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
@@ -122,7 +146,7 @@ export async function POST(req: NextRequest) {
       improvements,
       tasksCompleted,
     },
-    include: { user: { select: { id: true, name: true } } },
+    select: legacyReviewFields,
   });
 
   return NextResponse.json(await withMedia(review), { status: 201 });
