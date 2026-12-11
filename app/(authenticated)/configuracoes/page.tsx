@@ -2,30 +2,35 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
-import { Users2, UserCircle, Plug, Workflow } from "lucide-react";
+import { Users2, UserCircle, Plug, Workflow, LockKeyhole } from "lucide-react";
 import { TaskAutomationsPanel } from "@/components/settings/task-automations-panel";
 import { cn } from "@/lib/utils";
 import EquipePage from "@/app/(authenticated)/equipe/page";
 import { MeuPerfilPanel } from "@/components/settings/meu-perfil-panel";
 import { IntegrationsPanel } from "@/components/settings/integrations-panel";
+import { useInstance } from "@/contexts/brand-context";
+import { WeeklyLockPanel } from "@/components/settings/weekly-lock-panel";
 
-type Tab = "perfil" | "equipe" | "integracoes" | "automacoes";
+type Tab = "perfil" | "equipe" | "integracoes" | "automacoes" | "travamento";
 
 export default function ConfiguracoesPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
+  const hadar = useInstance() === "hadar";
   const [tab, setTab] = useState<Tab>("perfil");
 
   useEffect(() => {
     const selected = new URLSearchParams(window.location.search).get("tab");
     if (selected === "integracoes" || selected === "equipe" || selected === "perfil" || selected === "automacoes") setTab(selected);
-  }, []);
+    if (selected === "travamento" && hadar) setTab(selected);
+  }, [hadar]);
 
   const tabs: { key: Tab; label: string; icon: typeof UserCircle; adminOnly?: boolean }[] = [
     { key: "perfil", label: "Meu Perfil", icon: UserCircle },
     { key: "equipe", label: "Equipe", icon: Users2, adminOnly: true },
     { key: "integracoes", label: "Integrações", icon: Plug, adminOnly: true },
     { key: "automacoes", label: "Etiquetas e automações", icon: Workflow, adminOnly: true },
+    ...(hadar ? [{ key: "travamento" as const, label: "Travamento do aplicativo", icon: LockKeyhole, adminOnly: true }] : []),
   ];
 
   return (
@@ -54,6 +59,7 @@ export default function ConfiguracoesPage() {
           {tab === "equipe" && isAdmin && <EquipePage />}
           {tab === "integracoes" && isAdmin && <IntegrationsPanel />}
           {tab === "automacoes" && isAdmin && <TaskAutomationsPanel />}
+          {tab === "travamento" && isAdmin && hadar && <WeeklyLockPanel />}
         </div>
       </div>
     </div>

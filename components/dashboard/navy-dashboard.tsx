@@ -16,6 +16,7 @@ import { BrandLoading } from "@/components/brand/loading-screen";
 import { CommercialPanel } from "./commercial-panel";
 import { DashboardOverview, DashboardSection } from "./overview";
 import { useState } from "react";
+import { WeeklyReport } from "./weekly-report";
 
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -97,6 +98,7 @@ export function NavyDashboard(props: Props) {
       </div>
     </section>
     </DashboardSection>
+    <WeeklyReport />
 
     {props.financialVisible && <DashboardSection title="Financeiro" description="Recebimentos, despesas e próximos vencimentos">
     {props.financialVisible && !finance && <section className="navy-finance" aria-labelledby="navy-finance-loading-title"><div className="navy-section-heading"><div><h2 id="navy-finance-loading-title">Financeiro</h2><p>As cobranças são conferidas com o Asaas separadamente.</p></div><Link href="/financeiro" className="navy-text-link">Ver financeiro <ArrowUpRight size={16} /></Link></div><div className="navy-panel">{props.financialLoading ? <BrandLoading label="Conferindo o financeiro com o Asaas…"><span /></BrandLoading> : <div className="navy-empty"><p role="alert">{props.financialError || "Não foi possível carregar o resumo financeiro."}</p><button onClick={props.onRetryFinance} className="navy-button-secondary mt-4">Tentar novamente</button></div>}</div></section>}

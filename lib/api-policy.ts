@@ -27,7 +27,8 @@ export function canAccessApi(auth: AuthUser, route: string, method: string, sear
   if (route.startsWith("/api/projects")) return module("tarefas") || module("clientes");
   if (route.startsWith("/api/areas") || route.startsWith("/api/labels")) return read || isAdmin(auth);
   if (route.startsWith("/api/calendar") || route.startsWith("/api/content-calendar")) return module("calendario");
-  if (route.startsWith("/api/weekly-reviews")) return module("minha-semana");
+  if (route === "/api/weekly-reviews/locking" || route === "/api/weekly-reviews/report") return isAdmin(auth);
+  if (route === "/api/weekly-reviews") return !!auth.weeklyCheckin?.configured || module("minha-semana");
   if (route.startsWith("/api/nps")) return module("nps");
   if (route.startsWith("/api/services")) return module("servicos");
   if (route.startsWith("/api/goals")) return module("metas");

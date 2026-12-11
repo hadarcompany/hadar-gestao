@@ -1,7 +1,7 @@
 import type { AuthUser } from "@/types/auth";
 import { canView, MODULE_KEYS, type ModuleKey } from "./permissions";
 
-type PageUser = Pick<AuthUser, "role" | "permissions">;
+type PageUser = Pick<AuthUser, "role" | "permissions" | "weeklyCheckin">;
 const pageModules = [
   ["/dashboard", "dashboard"], ["/meu-trabalho", "meu-trabalho"],
   ["/tarefas", "tarefas"], ["/calendario", "calendario"],
@@ -20,6 +20,7 @@ export function homeForUser(user: PageUser): string {
 
 /** UX routing only; every API still checks the current DB permissions itself. */
 export function canVisitPage(user: PageUser, pathname: string): boolean {
+  if (pathname === "/minha-semana" && user.weeklyCheckin?.configured) return true;
   if (within(pathname, "/configuracoes")) return true;
   if (within(pathname, "/equipe")) return user.role === "ADMIN";
   if (within(pathname, "/projetos") || within(pathname, "/onboarding")) return view(user, "tarefas") || view(user, "clientes");

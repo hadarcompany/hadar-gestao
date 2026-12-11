@@ -3,6 +3,8 @@ import { BrandLoading } from "@/components/brand/loading-screen";
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/auth-context";
+import { useInstance } from "@/contexts/brand-context";
+import { WeeklyCheckin } from "@/components/weekly/weekly-checkin";
 import { PageHeader } from "@/components/page-header";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar } from "@/components/ui/avatar";
@@ -29,6 +31,10 @@ interface RankingEntry {
 }
 
 export default function MinhaSemanaPage() {
+  return useInstance() === "hadar" ? <WeeklyCheckin /> : <LegacyMinhaSemanaPage />;
+}
+
+function LegacyMinhaSemanaPage() {
   const { user } = useAuth();
   const [currentWeek, setCurrentWeek] = useState(() =>
     startOfWeek(new Date(), { weekStartsOn: 1 })

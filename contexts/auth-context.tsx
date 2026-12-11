@@ -6,6 +6,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useCallback,
   useState,
   useRef,
   type ReactNode,
@@ -20,6 +21,7 @@ interface AuthContextType {
   isLoading: boolean;
   profileError: string | null;
   retryProfile: () => void;
+  refreshProfile: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -30,6 +32,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
   const retryRef = useRef<() => void>(() => {});
+  const refreshRef = useRef<() => void>(() => {});
+  const refreshProfile = useCallback(() => refreshRef.current(), []);
   const supabaseRef = useRef(createSupabaseBrowserClient());
   const supabase = supabaseRef.current;
 
@@ -84,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (identity) void loadProfile();
       else supabase.auth.getSession().then(({data:{session},error})=>{ if (error && temporaryAuthFailure(error)) throw error; receiveSession(session); }).catch(()=>{if(alive){setProfileError("Confira sua conexão e tente novamente.");setIsLoading(false);}});
     };
+    refreshRef.current = () => { if (identity) void loadProfile(); };
     supabase.auth.getSession().then(({ data: { session }, error }) => { if (error && temporaryAuthFailure(error)) throw error; if (!sessionEventSeen) receiveSession(session); }).catch(() => { if (alive) { setProfileError("Confira sua conexão e tente novamente."); setIsLoading(false); } });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => { sessionEventSeen = true; receiveSession(session); });
     return () => { alive = false; generation++; controllers.forEach(controller => controller.abort()); subscription.unsubscribe(); };
@@ -96,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, profileError, retryProfile: () => retryRef.current(), signOut }}>
+    <AuthContext.Provider value={{ user, isLoading, profileError, retryProfile: () => retryRef.current(), refreshProfile, signOut }}>
       {children}
     </AuthContext.Provider>
   );

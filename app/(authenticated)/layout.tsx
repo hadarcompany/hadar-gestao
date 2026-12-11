@@ -1,6 +1,6 @@
 "use client";
 
-import { useBrand } from "@/contexts/brand-context";
+import { useBrand, useInstance } from "@/contexts/brand-context";
 import { ThemeToggle } from "@/components/brand/theme-toggle";
 import { LoadingScreen } from "@/components/brand/loading-screen";
 import { useAuth } from "@/contexts/auth-context";
@@ -14,6 +14,7 @@ import { AreasProvider } from "@/contexts/areas-context";
 import dynamic from "next/dynamic";
 const AssistantPanel = dynamic(() => import("@/components/assistant/assistant-panel").then(module => module.AssistantPanel), { ssr: false });
 import { canVisitPage, homeForUser } from "@/lib/page-access";
+import Link from "next/link";
 
 export default function AuthenticatedLayout({
   children,
@@ -21,7 +22,8 @@ export default function AuthenticatedLayout({
   children: React.ReactNode;
 }) {
   const brand = useBrand();
-  const { user, isLoading, profileError, retryProfile } = useAuth();
+  const instance = useInstance();
+  const { user, isLoading, profileError, retryProfile, refreshProfile, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [dataVersion, setDataVersion] = useState(0);
@@ -29,6 +31,21 @@ export default function AuthenticatedLayout({
   const [teamMenuOpen, setTeamMenuOpen] = useState(false);
   useEffect(() => { setTeamMenuOpen(false); }, [pathname]);
   const pageAllowed = !!user && canVisitPage(user, pathname);
+  const pending = user?.weeklyCheckin?.pendingWeek;
+  const weeklyBlocked = !!pending && pathname !== "/minha-semana" && !(user?.role === "ADMIN" && pathname === "/configuracoes");
+
+  useEffect(() => {
+    if (instance !== "hadar" || !user?.id) return;
+    const refresh = () => { if (document.visibilityState === "visible") refreshProfile(); };
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [instance, user?.id, refreshProfile]);
 
   useEffect(() => {
     const refreshPage = () => setDataVersion((version) => version + 1);
@@ -43,10 +60,10 @@ export default function AuthenticatedLayout({
   }, [isLoading, user, router, profileError]);
 
   useEffect(() => {
-    if (!isLoading && user && !pageAllowed) {
+    if (!isLoading && user && !pageAllowed && !weeklyBlocked) {
       router.replace(homeForUser(user));
     }
-  }, [pageAllowed, isLoading, router, user]);
+  }, [pageAllowed, isLoading, router, user, weeklyBlocked]);
 
   if (isLoading) {
     return brand === "hadar" ? <LoadingScreen /> : <div className="flex items-center justify-center h-screen bg-[#f5f5f4]"><div className="w-8 h-8 border-2 border-accent-light border-t-transparent rounded-full animate-spin" /></div>;
@@ -54,6 +71,17 @@ export default function AuthenticatedLayout({
 
   if (!user && profileError) return <main className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Não foi possível carregar sua conta</h1><p role="alert" className="mt-3 text-sm text-gray-600">{profileError}</p><button className="mt-5 rounded-lg bg-accent px-4 py-2 text-white" onClick={retryProfile}>Tentar novamente</button></main>;
   if (!user) return null;
+  if (weeklyBlocked) return <main className="mx-auto flex min-h-screen max-w-lg items-center px-5 py-10">
+    <section className="w-full rounded-2xl border border-gray-200 bg-white p-6 sm:p-8">
+      <h1 className="text-xl font-semibold text-gray-900">Responda antes de continuar trabalhando</h1>
+      <p className="mt-2 text-sm text-gray-600">Sua revisão semanal está pendente. Envie a resposta em Minha semana para liberar o aplicativo.</p>
+      <Link className="mt-5 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" href="/minha-semana">Responder Minha semana</Link>
+      <div className="mt-4 flex flex-wrap gap-4 text-sm">
+        {user.role === "ADMIN" && <Link href="/configuracoes?tab=travamento" className="text-accent-dark underline">Configurar travamento</Link>}
+        <button type="button" onClick={() => void signOut()} className="text-gray-600 underline">Sair</button>
+      </div>
+    </section>
+  </main>;
   if (!pageAllowed) return null;
 
   return (
