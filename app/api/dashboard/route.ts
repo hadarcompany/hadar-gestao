@@ -2,13 +2,58 @@ import { guardApiRequest } from "@/lib/api-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
-import { dateKeyToUTCDate, dateKeyToUTCEndOfDay, getCurrentWeekRange, getTodayKey, toDateKey } from "@/lib/dates";
+import { addDaysToKey, dateKeyToUTCDate, dateKeyToUTCEndOfDay, getCurrentWeekRange, getTodayKey, toDateKey } from "@/lib/dates";
 import { TASK_COMPACT_INCLUDE, TASK_INCLUDE } from "@/lib/task-transfer";
 import { applyMedia, loadMediaIndex } from "@/lib/media";
 import { canView } from "@/lib/permissions";
 import { reconcileAsaasCharges } from '@/lib/asaas-reconciliation';
 
 export const dynamic = "force-dynamic";
+
+async function operationOverview(week: { start: string; end: string }, today: string, socialVisible: boolean) {
+  const active = { notIn: ["COMPLETED", "CANCELLED"] as const };
+  const starts = Array.from({ length: 8 }, (_, index) => addDaysToKey(week.start, (index - 7) * 7));
+  const [open, inReview, scheduled, due, agenda, history] = await Promise.all([
+    prisma.task.count({ where: { status: { notIn: [...active.notIn] } } }),
+    prisma.task.count({ where: { status: "IN_REVIEW" } }),
+    socialVisible ? prisma.socialPost.count({ where: { status: "SCHEDULED" } }) : Promise.resolve(null),
+    prisma.task.groupBy({
+      by: ["status", "type"],
+      where: { dueDate: { gte: dateKeyToUTCDate(week.start), lte: dateKeyToUTCEndOfDay(week.end) }, status: { not: "CANCELLED" } },
+      _count: { _all: true },
+    }),
+    prisma.task.findMany({
+      where: { dueDate: { gte: dateKeyToUTCDate(today), lte: dateKeyToUTCEndOfDay(today) }, status: { notIn: [...active.notIn] } },
+      take: 6, orderBy: [{ priority: "desc" }, { title: "asc" }],
+      select: { id: true, title: true, status: true, client: { select: { name: true } } },
+    }),
+    prisma.$queryRaw<Array<{ start: string; count: number }>>`
+      SELECT to_char(date_trunc('week', "completedAt" - interval '3 hours'), 'YYYY-MM-DD') AS start, count(*)::int AS count
+      FROM tasks
+      WHERE status = 'COMPLETED' AND "completedAt" >= ${new Date(starts[0] + "T00:00:00-03:00")}
+        AND "completedAt" < ${new Date(addDaysToKey(week.end, 1) + "T00:00:00-03:00")}
+      GROUP BY 1`,
+  ]);
+  const counts = new Map(history.map(row => [row.start, row.count]));
+  const groups = new Map<string, { type: string; total: number; completed: number }>();
+  for (const row of due) {
+    const type = row.type || "";
+    const group = groups.get(type) ?? { type, total: 0, completed: 0 };
+    group.total += row._count._all;
+    if (row.status === "COMPLETED") group.completed += row._count._all;
+    groups.set(type, group);
+  }
+  const types = [...groups.values()].sort((a, b) => b.total - a.total || a.type.localeCompare(b.type));
+  return {
+    open, inReview, scheduled, agenda,
+    week: {
+      total: types.reduce((total, row) => total + row.total, 0),
+      completed: types.reduce((total, row) => total + row.completed, 0),
+      types: types.slice(0, 3),
+    },
+    trend: starts.map(start => ({ start, completed: counts.get(start) ?? 0 })),
+  };
+}
 
 /**
  * period = intervalo [from, to] em chaves YYYY-MM-DD. Se ausente, usa a semana
@@ -42,7 +87,7 @@ export async function GET(req: NextRequest) {
   const monthEnd = dateKeyToUTCDate(`${nextYear}-${String(nextMonth).padStart(2, "0")}-01`);
 
   // Operational data must not wait for reconciliation with an external provider.
-  const [pending, inProgress, overdue, completedInRange, upcomingRenewals, nextDeliveries] = section === "finance" ? [0, 0, 0, 0, [], []] as const : await Promise.all([
+  const [pending, inProgress, overdue, completedInRange, upcomingRenewals, nextDeliveries, overview] = section === "finance" ? [0, 0, 0, 0, [], [], undefined] as const : await Promise.all([
     prisma.task.count({ where: { status: "PENDING" } }),
     prisma.task.count({ where: { status: "IN_PROGRESS" } }),
     prisma.task.count({
@@ -60,6 +105,10 @@ export async function GET(req: NextRequest) {
       where: { status: { notIn: ["COMPLETED", "CANCELLED"] }, dueDate: { gte: rangeStart, lte: rangeEnd } },
       include: section === "operation" ? TASK_COMPACT_INCLUDE : TASK_INCLUDE,
       orderBy: { dueDate: "asc" }, take: 12,
+    }),
+    operationOverview(defaultRange, getTodayKey(), canView(auth, "publicacoes")).catch(error => {
+      console.error("Dashboard overview failed", error instanceof Error ? error.name : "UnknownError");
+      return undefined;
     }),
   ]);
 
@@ -145,6 +194,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     range: { from: fromKey, to: toKey },
     stats: { pending, inProgress, overdue, completedInRange },
+    overview,
     nextDeliveries: applyMedia(nextDeliveries.map((t) => ({ ...t, dueDateKey: toDateKey(t.dueDate) })), media),
     upcomingRenewals: applyMedia(upcomingRenewals, media, "client"),
     financialSummary: decoratedFinance,

@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { canEdit, canView } from "@/lib/permissions";
 import Composer from "@/components/social/Composer";
 import Reports from "@/components/social/Reports";
+import Feed from "@/components/social/Feed";
 import {
   api,
   mutation,
@@ -60,6 +61,7 @@ export default function PublicationsPage() {
     [provider, setProvider] = useState("ALL"),
     [format, setFormat] = useState("ALL"),
     [tab, setTab] = useState("calendar"),
+    [feedRevision, setFeedRevision] = useState(0),
     [series, setSeries] = useState<Series[]>([]);
   const [setup, setSetup] = useState({
       instagram: false,
@@ -106,10 +108,10 @@ export default function PublicationsPage() {
         const [list, calendar, connected, config, repeats] = await Promise.all([
           api(`/api/social/posts?${q}&page=${page}${day ? `&day=${day}` : ""}`),
           api(`/api/social/calendar?${q}`),
-          clientId === "all"
+          clientId === "all" || !admin
             ? Promise.resolve([])
             : api(`/api/social/accounts?clientId=${clientId}`),
-          api("/api/social/setup"),
+          admin ? api("/api/social/setup") : Promise.resolve(null),
           clientId === "all"
             ? Promise.resolve([])
             : api(`/api/social/series?clientId=${clientId}`),
@@ -121,15 +123,16 @@ export default function PublicationsPage() {
         setCalendarTotal(calendar.total);
         setTruncated(calendar.truncated);
         setAccounts(connected);
-        setSetup(config);
+        if (config) setSetup(config);
         setSeries(repeats);
+        if (!append) setFeedRevision(value => value + 1);
       } catch (e) {
         if (version === gen.current) setError((e as Error).message);
       } finally {
         if (version === gen.current) setLoading(false);
       }
     },
-    [clientId, month, status, provider, format, day, permitted, posts.length],
+    [clientId, month, status, provider, format, day, admin, permitted, posts.length],
   );
   useEffect(() => {
     setPosts([]);
@@ -140,7 +143,7 @@ export default function PublicationsPage() {
   }, [clientId, month, status, provider, format, day, permitted]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!permitted) return;
-    api("/api/clients")
+    api("/api/clients?view=lookup")
       .then((rows) => {
         setClients(
           rows.map((c: { id: string; name: string }) => ({
@@ -229,7 +232,7 @@ export default function PublicationsPage() {
     await act(async () => {
       const [detail, connected] = await Promise.all([
         api(`/api/social/posts/${post.id}?clientId=${post.clientId}`),
-        api(`/api/social/accounts?clientId=${post.clientId}`),
+        admin ? api(`/api/social/accounts?clientId=${post.clientId}`) : Promise.resolve([{ ...post.account, status: "CONNECTED", tokenExpiresAt: null }]),
       ]);
       setEditor({
         clientId: post.clientId,
@@ -336,7 +339,7 @@ export default function PublicationsPage() {
         </p>
       )}
       {clientId && clientId !== "all" && (
-        <details className={s.accounts} open={!connected.length}>
+        <details className={s.accounts} open={tab !== "feed" && !connected.length}>
           <summary>Contas e conexões · {connected.length} conectada(s)</summary>
           <div className={s.sectionHeading}>
             <p className={s.help}>
@@ -447,6 +450,7 @@ export default function PublicationsPage() {
       <nav className={s.tabs} aria-label="Visualização de publicações">
         {[
           ["calendar", "Calendário"],
+          ["feed", "Prévia do feed"],
           ["series", "Repetições"],
           ["reports", "Relatórios"],
         ].map(([id, label]) => (
@@ -460,6 +464,7 @@ export default function PublicationsPage() {
           </button>
         ))}
       </nav>
+      {tab === "feed" && <Feed key={`${clientId}:${month}`} clientId={clientId} clientName={clients.find(client => client.id === clientId)?.name || "cliente"} month={month} setMonth={setMonth} open={post => void open(post, true)} revision={feedRevision} />}
       {tab === "calendar" && (
         <>
           <div className={`${s.toolbar} ${s.filters}`}>

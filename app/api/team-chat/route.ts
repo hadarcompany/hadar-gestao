@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { workflowAuth, text } from "@/lib/workflows/http";
 import { withMedia } from "@/lib/media";
 import { chatMentionIds, chatMentionMembers } from "@/lib/team-chat";
+import { recentTeamActivity } from "@/lib/team-activity";
+import { isAdmin } from "@/lib/permissions";
 const route = "/api/team-chat";
 const headers = { "Cache-Control": "private, no-store" };
 class ChatInputError extends Error {}
@@ -29,6 +31,11 @@ export async function GET(req: Request) {
   const access = await workflowAuth(req, route); if (access.response) return access.response;
   const userId = access.auth!.id, query = new URL(req.url).searchParams;
   try {
+    if (query.get("activity") === "1") {
+      if (!isAdmin(access.auth!)) return Response.json({ error: "Somente administradores podem ver a atividade da equipe." }, { status: 403, headers });
+      const actor = text(query.get("actor"), 100) || null;
+      return Response.json({ events: await recentTeamActivity(actor) }, { headers });
+    }
     if (query.get("summary") === "1") return Response.json({ unread: (await unreadCounts(userId)).unread }, { headers });
     if (query.get("directory") === "1") {
       const [counts, users, presence] = await Promise.all([unreadCounts(userId), prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }), prisma.teamPresence.findMany({ where: { lastSeenAt: { gt: new Date(Date.now() - 45000) } }, select: { userId: true } })]);

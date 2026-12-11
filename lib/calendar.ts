@@ -59,9 +59,10 @@ export async function getCalendarWeeks(params: { clientId: string | null; anchor
       [dateField]: { gte: overallStart, lte: overallEnd },
       ...(clientId ? { clientId } : {}),
     },
-    include: {
+    select: {
+      id: true, title: true, status: true, type: true, dueDate: true, publishDate: true, isExtra: true,
       client: { select: { id: true, name: true } },
-      assignees: { include: { user: { select: { id: true, name: true } } } },
+      assignees: { select: { user: { select: { id: true, name: true } } } },
     },
     orderBy: { [dateField]: "asc" },
   });

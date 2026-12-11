@@ -8,6 +8,16 @@ The primary application addresses are `https://hadar.navyapp.com.br` and `https:
 
 The existing agency management app has separate Hadar and Insider instances. Each keeps its own branding, integrations and data. The client material form described below is intended for both instances; publishing is authorized, but activation must be verified separately for each tenant.
 
+## Navy workspace — both instances (11 December 2026)
+
+Visão geral opens with a phrase that rotates daily on São Paulo time. The weekly progress shows how many tasks due in the current Monday–Sunday week are complete, overall and by delivery type. Cancelled tasks are excluded. The eight-week trend counts tasks by their actual completion date, including the current week. Today's agenda lists open tasks due today. Operação, Financeiro and Comercial expand in place, with Financeiro subject to the existing permissions. These workspace views use the shared Navy interface on Hadar and Insider.
+
+Chat da equipe brings together Todos da equipe, internal client channels and private conversations. Administrators can open Atividade da equipe and filter recent task creation, comment, transfer and attachment events by person. Activity shows the event type, person, task and time. Private messages are visible only to the conversation participants.
+
+Calendário organizes each week by day and assignee. Users can switch between delivery and publication dates, and users with task editing permission can change or clear the selected date. Selecting a client shows the existing weekly comparison of contracted, scheduled and completed work by delivery type.
+
+Publicações → Feed is an Instagram planning preview for a selected client and month. It uses media uploaded to posts in Navy App and opens the existing post details. The preview works with the existing Publicações permission, without connecting an Instagram account through OAuth.
+
 ## Session continuity — both instances (10 December 2026)
 
 Signing out ends only the current browser session. Publication checks also clean up only their own sessions. A temporary Auth, network or database failure must remain a retryable availability error, rather than causing automatic logout. A profile 401 is checked with Auth and retried with current cookies before ending a confirmed invalid session; an older request cannot sign out a newer login. Renewed cookies and private cache headers must survive middleware redirects. API permissions continue to use the verified Auth account and the current database role; token lifetimes and session security settings are not relaxed.

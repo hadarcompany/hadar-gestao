@@ -15,7 +15,13 @@ function fixture(reconcile = async () => ({ configured: true, checked: 0, update
     "@/lib/permissions": { canView: () => state.financialAllowed },
     "@/lib/task-transfer": { TASK_COMPACT_INCLUDE: { compact: true }, TASK_INCLUDE: { full: true } },
     "@/lib/prisma": { prisma: {
-      task: { count: async () => { state.operationQueries++; return 2; }, findMany: async (args: any) => { state.operationQueries++; assert.ok(args.include.compact || args.include.full); return [task]; } },
+      task: {
+        count: async () => { state.operationQueries++; return 2; },
+        groupBy: async () => { state.operationQueries++; return [{ status: "PENDING", type: "criacao", _count: { _all: 2 } }, { status: "COMPLETED", type: "criacao", _count: { _all: 1 } }]; },
+        findMany: async (args: any) => { state.operationQueries++; assert.ok(args.select?.title || args.include?.compact || args.include?.full); return [task]; },
+      },
+      socialPost: { count: async () => { state.operationQueries++; return 7; } },
+      $queryRaw: async () => { state.operationQueries++; return []; },
       client: { findMany: async () => { state.operationQueries++; return [client]; } },
       receivable: { findMany: financeRows, updateMany: async () => { state.financeQueries++; return { count: 0 }; } },
       fixedExpense: { findMany: financeRows }, variableExpense: { findMany: financeRows }, investment: { findMany: financeRows },
@@ -41,17 +47,21 @@ test("operação responde enquanto a conferência do Asaas ainda está pendente,
   assert.equal(operation.headers.get("cache-control"), "no-store");
   assert.equal(body.stats.pending, 2);
   assert.equal(body.nextDeliveries.length, 1);
+  assert.equal(body.overview.scheduled, 7);
+  assert.equal(body.overview.week.total, 3);
+  assert.equal(body.overview.week.completed, 1);
   assert.equal(body.financialSummary, null);
   assert.equal(state.financeQueries, 0);
   assert.equal(state.syncCalls, 1, "Somente a requisição financeira inicia conciliação");
   assert.equal(financeReturned, false);
   assert.deepEqual([...state.media.users].sort(), ["assigned", "author"]);
   assert.deepEqual([...state.media.clients], ["client"]);
+  const operationQueries = state.operationQueries;
   release({ configured: true, checked: 1, updated: 1, failed: 0, remaining: 0 });
   const response = await finance, financial = await response.json();
   assert.equal(financial.financialSummary.synchronization.checked, 1);
   assert.equal("stats" in financial, false);
-  assert.equal(state.operationQueries, 6, "Financeiro não repete as consultas da operação");
+  assert.equal(state.operationQueries, operationQueries, "Financeiro não repete as consultas da operação");
 });
 
 test("seções mantêm sessão, autorização do dashboard e permissão financeira, recusando valores desconhecidos", async () => {
@@ -67,6 +77,7 @@ test("seções mantêm sessão, autorização do dashboard e permissão financei
   assert.equal(state.operationQueries + state.financeQueries + state.syncCalls, 0);
   const permitted = await (await GET(request("operation"))).json();
   assert.equal(permitted.financialSummary, null);
+  assert.equal(permitted.overview.scheduled, null);
   assert.equal(state.syncCalls, 0);
 });
 

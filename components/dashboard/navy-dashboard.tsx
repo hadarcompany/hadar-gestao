@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, RefreshCw } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, Plus, RefreshCw } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { canEdit } from "@/lib/permissions";
 import { type DashboardData } from "@/lib/dashboard-types";
@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/tasks/status-badge";
 import { PriorityBadge } from "@/components/tasks/priority-badge";
 import { BrandLoading } from "@/components/brand/loading-screen";
 import { CommercialPanel } from "./commercial-panel";
+import { DashboardOverview, DashboardSection } from "./overview";
 import { useState } from "react";
 
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -36,6 +37,7 @@ interface Props {
   onSyncFinance: () => void;
   onOpenTask: (task: TaskData) => void;
   onTaskUpdated: (task: TaskData) => void;
+  onNewTask: () => void;
 }
 
 export function NavyDashboard(props: Props) {
@@ -54,13 +56,18 @@ export function NavyDashboard(props: Props) {
   }
   return <div className="navy-dashboard">
     <div className="navy-page-heading">
-      <div><h1>Visão geral</h1><p>Olá, {user?.name?.split(" ")[0] || "equipe"}. Acompanhe o ritmo da sua agência.</p></div>
-      <Link href="/meu-trabalho" className="navy-button-primary">Meu trabalho <ArrowUpRight size={17} /></Link>
+      <h1>Visão geral</h1>
+      <div className="navy-section-actions">
+        <Link href="/meu-trabalho" className="navy-button-secondary">Meu trabalho <ArrowUpRight size={16} /></Link>
+        {!!user && canEdit(user, "tarefas") && <button type="button" className="navy-button-primary" onClick={props.onNewTask}><Plus size={16} />Nova tarefa</button>}
+      </div>
     </div>
     {props.refreshError && <p role="alert" className="navy-notice navy-notice-danger">{props.refreshError}</p>}
 
+    <DashboardOverview data={data} loading={loading} name={user?.name} />
+    <DashboardSection title="Operação" description="Entregas, prazos e renovações" expanded>
     <section aria-labelledby="navy-operation-title" className="navy-operation">
-      <div className="navy-section-heading"><div><h2 id="navy-operation-title">Operação</h2><p>As entregas e os prazos da equipe.</p></div><DateRangePicker from={range.from} to={range.to} isCustom={props.isCustom} onChange={props.onRangeChange} onResetToCurrentWeek={props.onResetRange} /></div>
+      <div className="navy-section-heading"><div><h2 id="navy-operation-title">Entregas e prazos</h2></div><DateRangePicker from={range.from} to={range.to} isCustom={props.isCustom} onChange={props.onRangeChange} onResetToCurrentWeek={props.onResetRange} /></div>
       <dl className="navy-operation-stats">
         {[{ label: "A fazer", value: stats?.pending, tone: "neutral" }, { label: "Em andamento", value: stats?.inProgress, tone: "violet" }, { label: "Atrasadas", value: stats?.overdue, tone: "coral" }, { label: "Concluídas no período", value: stats?.completedInRange, tone: "mint" }].map(item => <div key={item.label} data-tone={item.tone}><dt><span className="navy-status-dot" />{item.label}</dt><dd>{loading && !stats ? "—" : item.value ?? 0}</dd></div>)}
       </dl>
@@ -89,7 +96,9 @@ export function NavyDashboard(props: Props) {
         </aside>
       </div>
     </section>
+    </DashboardSection>
 
+    {props.financialVisible && <DashboardSection title="Financeiro" description="Recebimentos, despesas e próximos vencimentos">
     {props.financialVisible && !finance && <section className="navy-finance" aria-labelledby="navy-finance-loading-title"><div className="navy-section-heading"><div><h2 id="navy-finance-loading-title">Financeiro</h2><p>As cobranças são conferidas com o Asaas separadamente.</p></div><Link href="/financeiro" className="navy-text-link">Ver financeiro <ArrowUpRight size={16} /></Link></div><div className="navy-panel">{props.financialLoading ? <BrandLoading label="Conferindo o financeiro com o Asaas…"><span /></BrandLoading> : <div className="navy-empty"><p role="alert">{props.financialError || "Não foi possível carregar o resumo financeiro."}</p><button onClick={props.onRetryFinance} className="navy-button-secondary mt-4">Tentar novamente</button></div>}</div></section>}
     {finance && <section aria-labelledby="navy-finance-title" className="navy-finance">
       <div className="navy-section-heading"><div><h2 id="navy-finance-title">Financeiro</h2><p>Mês atual · Asaas e competência ajustada</p></div><div className="navy-section-actions">{(user?.role === "ADMIN" || user?.permissions?.financeiro === "edit") && <button className="navy-button-secondary" onClick={props.onSyncFinance} disabled={props.financeSyncing}><RefreshCw size={15} className={props.financeSyncing ? "animate-spin" : ""} />{props.financeSyncing ? "Sincronizando…" : "Sincronizar Asaas"}</button>}<Link href="/financeiro" className="navy-text-link">Ver financeiro <ArrowUpRight size={16} /></Link></div></div>
@@ -106,6 +115,7 @@ export function NavyDashboard(props: Props) {
       </div>}
       <p className="navy-section-footnote" role={props.financialLoading ? "status" : undefined}>{props.financialLoading ? "Conferindo cobranças… os últimos valores carregados continuam visíveis." : "Os dados são atualizados automaticamente a cada minuto."}</p>
     </section>}
-    <CommercialPanel />
+    </DashboardSection>}
+    <DashboardSection title="Comercial" description="Pipeline, metas e conversões"><CommercialPanel /></DashboardSection>
   </div>;
 }
