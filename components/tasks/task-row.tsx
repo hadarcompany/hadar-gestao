@@ -27,6 +27,7 @@ interface TaskRowProps {
   task: TaskData;
   users: UserSummary[];
   showClient?: boolean;
+  displayAssigneeId?: string;
   visibleColumns?: TaskColumnKey[];
   onUpdated: (task: TaskData) => void;
   onCloned?: (task: TaskData) => void;
@@ -45,7 +46,7 @@ async function patchTask(id: string, body: Record<string, unknown>): Promise<Tas
 }
 
 export function TaskRow({
-  task, users, showClient = true, visibleColumns = DEFAULT_TASK_COLUMNS,
+  task, users, showClient = true, displayAssigneeId, visibleColumns = DEFAULT_TASK_COLUMNS,
   onUpdated, onCloned, onOpenDetail, orderHandle,
 }: TaskRowProps) {
   const { user } = useAuth();
@@ -77,7 +78,7 @@ export function TaskRow({
   }, [error]);
 
   const bucket = getTaskBucket(task);
-  const assignee = task.assignees[0]?.user;
+  const assignee = (displayAssigneeId ? task.assignees.find(({ user }) => user.id === displayAssigneeId) : task.assignees[0])?.user;
   const extraAssignees = task.assignees.length - 1;
   const isDone = task.status === "COMPLETED";
   const updatesCount = task._count?.updates ?? 0;
@@ -288,7 +289,7 @@ export function TaskRow({
           ref={assigneeRef}
           type="button"
           onClick={() => setShowTransfer((v) => !v)}
-          title="Transferir responsável"
+          title={extraAssignees > 0 ? `Transferir responsáveis · ${task.assignees.map(({ user }) => user.name).join(", ")}` : "Transferir responsável"}
           className="flex w-full items-center gap-1 rounded-lg hover:bg-gray-100 pr-1.5 pl-0.5 py-0.5 transition-colors"
         >
           <Avatar name={assignee?.name} image={assignee?.image} size={24} className="text-[10px]" />
