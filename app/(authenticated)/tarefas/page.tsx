@@ -146,9 +146,12 @@ export default function TarefasPage() {
         const id = task.client?.id || "no-client";
         push(id, { id, name: task.client?.name || "Sem cliente", order: task.client ? 0 : LAST, image: task.client?.logoUrl }, task);
       } else if (groupBy === "assignee") {
-        const assignee = task.assignees[0]?.user;
-        const id = assignee?.id || "unassigned";
-        push(id, { id, name: assignee?.name || "Sem responsável", order: assignee ? 0 : LAST, image: assignee?.image }, task);
+        if (!task.assignees.length) {
+          push("unassigned", { id: "unassigned", name: "Sem responsável", order: LAST }, task);
+        }
+        for (const { user } of task.assignees) {
+          push(user.id, { id: user.id, name: user.name, order: 0, image: user.image }, task);
+        }
       } else if (groupBy === "area") {
         const info = task.area ? areaById.get(task.area) : undefined;
         const id = info?.id || "no-area";
@@ -160,11 +163,13 @@ export default function TarefasPage() {
     });
 
     const term = groupSearch.trim().toLowerCase();
+    const groupSort: SortState = groupBy === "assignee" && sort.key === "assignee" ? { key: "title", dir: "asc" } : sort;
     return Object.values(groups)
+      .filter((g) => groupBy !== "assignee" || !filterAssignee || g.id === filterAssignee)
       .filter((g) => !term || g.name.toLowerCase().includes(term))
-      .map((g) => ({ ...g, tasks: sortTasks(g.tasks, sort) }))
+      .map((g) => ({ ...g, tasks: sortTasks(g.tasks, groupSort) }))
       .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-  }, [activeTasks, groupBy, groupSearch, sort, areaById]);
+  }, [activeTasks, filterAssignee, groupBy, groupSearch, sort, areaById]);
 
   const toggleGroup = (id: string) => setExpandedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   const allExpanded = groupedTasks.length > 0 && groupedTasks.every((g) => expandedGroups[g.id]);
@@ -362,6 +367,7 @@ export default function TarefasPage() {
                         task={task}
                         users={users}
                         showClient={groupBy !== "client"}
+                        displayAssigneeId={groupBy === "assignee" ? group.id : undefined}
                         visibleColumns={visibleColumns}
                         onUpdated={handleRowUpdated}
                         onCloned={handleRowCloned}
