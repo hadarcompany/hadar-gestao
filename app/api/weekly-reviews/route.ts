@@ -4,6 +4,10 @@ import { getServerAuth } from "@/lib/supabase/get-server-auth";
 import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { startOfWeek } from "date-fns";
+import { instanceBrand } from "@/lib/instance-brand";
+import { addDaysToKey } from "@/lib/dates";
+import { CHECKIN_TASK_PREFIX, checkinTaskId, checkinWeeks, validCheckinWeek, weeklyPeriod } from "@/lib/weekly-checkin";
+import { weeklyActivity } from "@/lib/weekly-checkin-server";
 
 export async function GET(req: NextRequest) {
   const auth = await getServerAuth();
@@ -14,6 +18,25 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const weekParam = searchParams.get("week");
   const userId = searchParams.get("userId");
+
+  if (instanceBrand() === "hadar" && searchParams.get("activity") === "1") {
+    const current = checkinWeeks();
+    const week = weekParam ? validCheckinWeek(weekParam) : auth.weeklyCheckin?.pendingWeek || current.week;
+    if (!week || week > current.week) return NextResponse.json({ error: "Semana inválida." }, { status: 400 });
+    const { start, nextDay } = weeklyPeriod(week);
+    const pendingWeek = auth.weeklyCheckin?.pendingWeek ?? null;
+    const canSubmit = (!pendingWeek || week === pendingWeek) &&
+      ((week === current.week && current.open) || week === addDaysToKey(current.week, -7) || week === pendingWeek);
+    const [mine, actions] = await Promise.all([
+      prisma.weeklyReview.findFirst({ where: { weekStart: { gte: start, lt: nextDay }, userId: auth.id }, orderBy: { updatedAt: "desc" } }),
+      weeklyActivity(week, auth.id),
+    ]);
+    return NextResponse.json({
+      week, pendingWeek, canSubmit, mine, currentWeek: current.week,
+      completed: actions.completed.map(({ id, title, completedAt }) => ({ id, title, completedAt })),
+      transfers: actions.transfers,
+    });
+  }
 
   const where: Record<string, unknown> = {};
   if (weekParam) where.weekStart = new Date(weekParam);
@@ -35,8 +58,37 @@ export async function POST(req: NextRequest) {
   const denied = await guardApiRequest(auth, req, "/api/weekly-reviews");
   if (denied) return denied;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body) return NextResponse.json({ error: "Resposta inválida." }, { status: 400 });
   const { howWasWeek, difficulties, improvements } = body;
+
+  if (instanceBrand() === "hadar") {
+    const current = checkinWeeks();
+    const pendingWeek = auth.weeklyCheckin?.pendingWeek ?? null;
+    const week = body.week ? validCheckinWeek(body.week) : pendingWeek || current.week;
+    if (!week || (pendingWeek && week !== pendingWeek) ||
+        (!(week === current.week && current.open) && week !== addDaysToKey(current.week, -7) && week !== pendingWeek))
+      return NextResponse.json({ error: "Esta semana ainda não está disponível para envio." }, { status: 409 });
+    if (![howWasWeek, difficulties, improvements].every(value => typeof value === "string" && value.trim() && value.length <= 5000))
+      return NextResponse.json({ error: "Preencha os três campos com até 5.000 caracteres cada." }, { status: 400 });
+    const { start, nextDay, activity } = weeklyPeriod(week);
+    const review = await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${checkinTaskId(week, auth.id)}))`;
+      const previous = await tx.weeklyReview.findFirst({ where: { userId: auth.id, weekStart: { gte: start, lt: nextDay } }, orderBy: { updatedAt: "desc" } });
+      const tasksCompleted = await tx.task.count({
+        where: { status: "COMPLETED", completedAt: activity, assignees: { some: { userId: auth.id } }, NOT: { id: { startsWith: CHECKIN_TASK_PREFIX } } },
+      });
+      const data = { howWasWeek: howWasWeek.trim(), difficulties: difficulties.trim(), improvements: improvements.trim(), tasksCompleted };
+      const saved = previous ? await tx.weeklyReview.update({ where: { id: previous.id }, data })
+        : await tx.weeklyReview.create({ data: { ...data, userId: auth.id, weekStart: start } });
+      await tx.task.updateMany({
+        where: { id: checkinTaskId(week, auth.id), status: { not: "COMPLETED" } },
+        data: { status: "COMPLETED", completedAt: new Date() },
+      });
+      return saved;
+    });
+    return NextResponse.json(review, { status: 201 });
+  }
 
   const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
 

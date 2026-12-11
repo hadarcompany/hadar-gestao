@@ -248,6 +248,7 @@ model Client {
   socialAccounts        SocialAccount[]
   socialPosts           SocialPost[]
   socialAssets          SocialAsset[]
+  feedPreviews          SocialFeedPreview[]
   socialSeries          SocialSeries[]
   whatsappConversations WhatsAppConversation[]
 
@@ -689,6 +690,23 @@ model SocialAsset {
   @@index([clientId])
   @@index([state, createdAt])
   @@map("social_assets")
+}
+
+model SocialFeedPreview {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  title     String
+  format    String
+  plannedOn String?
+  image     Bytes
+  imageMime String
+  bytes     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId, plannedOn, createdAt, id])
+  @@map("social_feed_previews")
 }
 
 model SocialPost {

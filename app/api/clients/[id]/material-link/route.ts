@@ -11,6 +11,7 @@ async function guard(req:NextRequest) {
   if(!materialsEnabled()) throw new MaterialError("Recurso indisponível.",404);
   const auth=await getServerAuth();if(!auth) throw new MaterialError("Entre na plataforma.",401);
   if(!isAdmin(auth)||!validMutationOrigin(req)) throw new MaterialError("Apenas administradores podem gerenciar os links.",403);
+  if(auth.weeklyCheckin?.pendingWeek) throw new MaterialError("Responda sua semana antes de continuar trabalhando.",423);
   return auth;
 }
 export async function GET(req:NextRequest,{params}:Params){

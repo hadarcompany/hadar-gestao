@@ -3,6 +3,7 @@ import { atLocal, localDay, nextOccurrence, type Recurrence } from "./schedule";
 import { Prisma } from "@prisma/client";
 import { labelAssignment, notifyLabelAssignment } from "./label-assignment";
 import { cancelledTaskBlocksRecurrence } from "./recurring-tasks";
+import { createWeeklyCheckinTasks } from "@/lib/weekly-checkin-server";
 
 type Config = { recurrence: Recurrence | null; leadMinutes: number | null; dueTime: string };
 // Ask PostgreSQL only for eligible work. Completed reminders are excluded in SQL,
@@ -90,6 +91,7 @@ export async function runWorkflowWorker(now = new Date()) {
   }
   // Leave enough invocation time for the provider's bounded customer calls.
   if (Date.now()-started<15000) {const {processCustomerQueue}=await import("./client-events");await processCustomerQueue();}
+  if (Date.now() - started < 85000) generated += await createWeeklyCheckinTasks(now);
   await prisma.workflowSetting.upsert({ where: { key: "worker-health" }, create: { key: "worker-health", value: { lastRun: now.toISOString(), generated, reminders } }, update: { value: { lastRun: now.toISOString(), generated, reminders } } });
   return { generated, reminders };
 }

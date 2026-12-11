@@ -16,7 +16,9 @@ Chat da equipe brings together Todos da equipe, internal client channels and pri
 
 Calendário organizes each week by day and assignee. Users can switch between delivery and publication dates, and users with task editing permission can change or clear the selected date. Selecting a client shows the existing weekly comparison of contracted, scheduled and completed work by delivery type.
 
-Publicações → Feed is an Instagram planning preview for a selected client and month. It uses media uploaded to posts in Navy App and opens the existing post details. The preview works with the existing Publicações permission, without connecting an Instagram account through OAuth.
+Publicações → Prévia do feed → Planejamento stores static artwork and Reel covers for each client. An optional planned date puts the artwork in its month, while undated items appear in every month. The uploads are preview-sized images. They need the existing Publicações permission and no Meta account. Publicações do Navy displays the previous feed from Navy posts, with the existing post details.
+
+Hadar's Minha semana shows completed tasks attributed to their assignees and transfers recorded by the person who performed them. The weekly task opens Friday and is due at 17:00 in São Paulo. The dashboard report defaults to the previous week and is visible to administrators. Configurações → Travamento do aplicativo controls whether an overdue response blocks work. The lock also applies to administrators, who can still reach its setting during an interruption. A written submission completes the task and releases the week. These changes apply only to the Hadar instance.
 
 ## Session continuity — both instances (10 December 2026)
 

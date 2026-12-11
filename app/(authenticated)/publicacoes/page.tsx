@@ -16,6 +16,7 @@ import { canEdit, canView } from "@/lib/permissions";
 import Composer from "@/components/social/Composer";
 import Reports from "@/components/social/Reports";
 import Feed from "@/components/social/Feed";
+import FeedPlanner from "@/components/social/FeedPlanner";
 import {
   api,
   mutation,
@@ -61,6 +62,8 @@ export default function PublicationsPage() {
     [provider, setProvider] = useState("ALL"),
     [format, setFormat] = useState("ALL"),
     [tab, setTab] = useState("calendar"),
+    [feedView, setFeedView] = useState<"planning" | "publications">("planning"),
+    [feedMonth, setFeedMonth] = useState(() => dayKey(new Date()).slice(0, 7)),
     [feedRevision, setFeedRevision] = useState(0),
     [series, setSeries] = useState<Series[]>([]);
   const [setup, setSetup] = useState({
@@ -278,7 +281,7 @@ export default function PublicationsPage() {
           <h1>Publicações</h1>
           <p>Conteúdo, perfis e programação dos seus clientes.</p>
         </div>
-        <button
+        {tab !== "feed" && <button
           className={s.primary}
           disabled={
             !clientId || clientId === "all" || !editable || busy || loading
@@ -291,7 +294,7 @@ export default function PublicationsPage() {
           onClick={() => setEditor({ clientId, accounts })}
         >
           <Plus size={16} /> Nova publicação
-        </button>
+        </button>}
       </div>
       <div className={s.toolbar}>
         <label>
@@ -464,7 +467,15 @@ export default function PublicationsPage() {
           </button>
         ))}
       </nav>
-      {tab === "feed" && <Feed key={`${clientId}:${month}`} clientId={clientId} clientName={clients.find(client => client.id === clientId)?.name || "cliente"} month={month} setMonth={setMonth} open={post => void open(post, true)} revision={feedRevision} />}
+      {tab === "feed" && <>
+        <div role="group" aria-label="Origem dos conteúdos" className="mb-4 flex flex-wrap gap-2">
+          <button type="button" aria-pressed={feedView === "planning"} className={feedView === "planning" ? s.primary : ""} onClick={() => setFeedView("planning")}>Planejamento</button>
+          <button type="button" aria-pressed={feedView === "publications"} className={feedView === "publications" ? s.primary : ""} onClick={() => setFeedView("publications")}>Publicações do Navy</button>
+        </div>
+        {feedView === "planning"
+          ? <FeedPlanner key={`${clientId}:${feedMonth}`} clientId={clientId} clientName={clients.find(client => client.id === clientId)?.name || "cliente"} month={feedMonth} setMonth={setFeedMonth} editable={editable} revision={feedRevision} />
+          : <Feed key={`${clientId}:${feedMonth}`} clientId={clientId} clientName={clients.find(client => client.id === clientId)?.name || "cliente"} month={feedMonth} setMonth={setFeedMonth} open={post => void open(post, true)} revision={feedRevision} />}
+      </>}
       {tab === "calendar" && (
         <>
           <div className={`${s.toolbar} ${s.filters}`}>

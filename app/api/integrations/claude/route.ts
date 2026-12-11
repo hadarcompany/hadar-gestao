@@ -7,6 +7,7 @@ import { DEFAULT_ASSISTANT_MODEL, parseAssistantIntegrationInput, requireAssista
 import { encryptAssistantKey } from "@/lib/assistant/integration-crypto";
 import { assistantIntegrationStatus, getAssistantIntegrationStatus, getAssistantRuntimeConfig, type AssistantRuntimeConfig } from "@/lib/assistant/integration-server";
 import { callClaude } from "@/lib/assistant/claude";
+import { weeklyLockResponse } from "@/lib/api-guard";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -25,7 +26,8 @@ async function readInput(req: NextRequest) {
 
 export async function GET() {
   try {
-    requireAssistantIntegrationAdmin(await getServerAuth());
+    const auth = requireAssistantIntegrationAdmin(await getServerAuth());
+    const blocked = weeklyLockResponse(auth); if (blocked) return blocked;
     return NextResponse.json(await getAssistantIntegrationStatus(), { headers });
   } catch (error) { return failure(error); }
 }
@@ -33,6 +35,7 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   try {
     const auth = requireAssistantIntegrationAdmin(await getServerAuth());
+    const blocked = weeklyLockResponse(auth); if (blocked) return blocked;
     checkAssistantOrigin(req);
     const input = await readInput(req);
     const existing = await prisma.assistantIntegration.findUnique({ where: { id: "primary" } });
@@ -46,7 +49,8 @@ export async function PUT(req: NextRequest) {
 // Testa a chave digitada ou a configuração salva. Nunca altera registros do aplicativo.
 export async function POST(req: NextRequest) {
   try {
-    requireAssistantIntegrationAdmin(await getServerAuth());
+    const auth = requireAssistantIntegrationAdmin(await getServerAuth());
+    const blocked = weeklyLockResponse(auth); if (blocked) return blocked;
     checkAssistantOrigin(req);
     const input = await readInput(req);
     const config: AssistantRuntimeConfig = input.apiKey ? { apiKey: input.apiKey, model: input.model || DEFAULT_ASSISTANT_MODEL, workspaceId: (await getAssistantIntegrationStatus()).workspaceId || undefined } : await getAssistantRuntimeConfig();
@@ -60,6 +64,7 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const auth = requireAssistantIntegrationAdmin(await getServerAuth());
+    const blocked = weeklyLockResponse(auth); if (blocked) return blocked;
     checkAssistantOrigin(req);
     // Desativar explicitamente impede que uma chave legada do ambiente reconecte a IA.
     const data = { enabled: false, apiKeyEncrypted: null, workspaceId: null, updatedById: auth.id };
