@@ -116,15 +116,25 @@ test("cadastro recorrente usa o dia da primeira tarefa sem deslocamento por fuso
   assert.deepEqual(defaultTaskRecurrence("2026-12-09").days, [3]);
 });
 
-test("worker mantém histórico cancelado e gera uma única próxima ocorrência fixa", async () => {
+test("worker gera apenas uma ocorrência fixa e reaproveita tarefa da mesma série no dia agendado", async () => {
   const scheduled = atLocal("2026-12-11", "09:00");
   let created = 0;
+  let alreadyAtDeadline: { id: string } | null = null;
   const runs = new Map<string, unknown>();
   const rule = { id: "series", seedTaskId: "seed", latestTaskId: "cancelled", enabled: true, createdById: "admin", nextAt: scheduled, config: { recurrence: { ...recurrence, days: [1,3,5], time: "09:00" }, leadMinutes: null, dueTime: "09:00" } };
   const cancelled = { id: "cancelled", title: "Revisar o tráfego pago", status: "CANCELLED", description: "Conferir campanhas", checklist: [], labelIds: [], tags: [], extraFields: {}, assignees: [{ userId: "tiago" }, { userId: "felipe" }] };
   const tx = {
     $queryRaw: async () => [{ locked: true }],
-    task: { findUnique: async () => cancelled, create: async ({data}: any) => { created++; assert.equal(data.status, undefined); assert.equal(data.dueDate.toISOString(), "2026-12-11T00:00:00.000Z"); assert.deepEqual(data.assignees.create.map((a: any) => a.userId), ["tiago", "felipe"]); return { ...data, id: "new-task" }; } },
+    task: {
+      findUnique: async () => cancelled,
+      findFirst: async ({ where }: { where: { OR: unknown[]; dueDate: { gte: Date; lt: Date } } }) => {
+        assert.equal(JSON.stringify(where.OR), JSON.stringify([{ id: "seed" }, { workflowRuleId: "series" }]));
+        assert.equal(where.dueDate.gte.toISOString(), "2026-12-11T00:00:00.000Z");
+        assert.equal(where.dueDate.lt.toISOString(), "2026-12-12T00:00:00.000Z");
+        return alreadyAtDeadline;
+      },
+      create: async ({data}: any) => { created++; assert.equal(data.status, undefined); assert.equal(data.dueDate.toISOString(), "2026-12-11T00:00:00.000Z"); assert.deepEqual(data.assignees.create.map((a: any) => a.userId), ["tiago", "felipe"]); return { ...data, id: "new-task" }; },
+    },
     workflowTaskRule: { findUnique: async () => rule, update: async ({data}: any) => Object.assign(rule, data) },
     workflowRun: { findUnique: async ({where}: any) => runs.get(where.key), create: async ({data}: any) => { runs.set(data.key, data); return data; } },
   };
@@ -134,6 +144,7 @@ test("worker mantém histórico cancelado e gera uma única próxima ocorrência
     "./schedule": { atLocal, localDay, nextOccurrence },
     "./recurring-tasks": { cancelledTaskBlocksRecurrence },
     "./label-assignment": { labelAssignment: async () => null, notifyLabelAssignment: async () => {} },
+    "@/lib/weekly-checkin-server": { createWeeklyCheckinTasks: async () => 0 },
     "./client-events": { processCustomerQueue: async () => {} },
   });
   assert.equal((await worker.runWorkflowWorker(scheduled)).generated, 1);
@@ -142,6 +153,13 @@ test("worker mantém histórico cancelado e gera uma única próxima ocorrência
   rule.nextAt = scheduled; rule.latestTaskId = cancelled.id;
   assert.equal((await worker.runWorkflowWorker(scheduled)).generated, 0);
   assert.equal(created, 1);
+  runs.clear();
+  alreadyAtDeadline = { id: "seed" };
+  assert.equal((await worker.runWorkflowWorker(scheduled)).generated, 0);
+  assert.equal(created, 1);
+  assert.equal(rule.latestTaskId, "seed");
+  assert.equal(rule.nextAt.toISOString(), "2026-12-14T12:00:00.000Z");
+  assert.equal((runs.get(`occurrence:series:${scheduled.toISOString()}`) as { resultId: string }).resultId, "seed");
   rule.enabled = false;
   assert.equal((await worker.runWorkflowWorker(scheduled)).generated, 0);
   rule.enabled = true; rule.config.recurrence.mode = "afterCompletion" as any;

@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { labelAssignment, notifyLabelAssignment } from "./label-assignment";
 import { cancelledTaskBlocksRecurrence } from "./recurring-tasks";
 import { createWeeklyCheckinTasks } from "@/lib/weekly-checkin-server";
+import { addDaysToKey } from "@/lib/dates";
 
 type Config = { recurrence: Recurrence | null; leadMinutes: number | null; dueTime: string };
 // Ask PostgreSQL only for eligible work. Completed reminders are excluded in SQL,
@@ -56,19 +57,39 @@ export async function runWorkflowWorker(now = new Date()) {
       if (nextAt > now && noticeAt > now) return 0;
       const key = `occurrence:${rule.id}:${nextAt.toISOString()}`;
       if (await tx.workflowRun.findUnique({ where: { key } })) return 0;
+      const day = localDay(nextAt);
+      const dueDate = new Date(day + "T00:00:00Z");
+      const following = config.recurrence.mode === "afterCompletion" ? null : nextOccurrence(config.recurrence, nextAt);
+      if (config.recurrence.mode !== "afterCompletion") {
+        // An existing task in this series can be moved to the scheduled day.
+        // A cancelled occurrence still occupies its day. Prefer an active copy if both exist.
+        const existing = await tx.task.findFirst({
+          where: {
+            OR: [{ id: rule.seedTaskId }, { workflowRuleId: rule.id }],
+            dueDate: { gte: dueDate, lt: new Date(addDaysToKey(day, 1) + "T00:00:00Z") },
+          },
+          orderBy: [{ status: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+          select: { id: true },
+        });
+        if (existing) {
+          await tx.workflowRun.create({ data: { key, resultId: existing.id } });
+          await tx.workflowTaskRule.update({ where: { id: rule.id }, data: { latestTaskId: existing.id, nextAt: following } });
+          return 0;
+        }
+      }
       const checklist = Array.isArray(task.checklist) ? task.checklist.map(item => typeof item === "object" && item ? { ...item as object, checked: false } : item) : Prisma.JsonNull;
       const extra = task.extraFields && typeof task.extraFields === "object" && !Array.isArray(task.extraFields) ? { ...task.extraFields, recurrenceSource: rule.id } : { recurrenceSource: rule.id };
       const automatic = await labelAssignment(tx, [], task.labelIds);
       const assigned = automatic ?? task.assignees.map(a => a.userId);
       const created = await tx.task.create({ data: {
         title: task.title, description: task.description, type: task.type, priority: task.priority, area: task.area, projectId: task.projectId, clientId: task.clientId,
-        createdById: rule.createdById, dueDate: new Date(localDay(nextAt) + "T00:00:00Z"), estimatedTime: task.estimatedTime, labelIds: task.labelIds,
+        createdById: rule.createdById, dueDate, estimatedTime: task.estimatedTime, labelIds: task.labelIds,
         tags: task.tags, checklist: checklist as Prisma.InputJsonValue, extraFields: extra as Prisma.InputJsonValue, workflowRuleId: rule.id,
         assignees: { create: assigned.map(userId => ({ userId })) },
       } });
       if (automatic) await notifyLabelAssignment(tx, created, automatic, []);
       await tx.workflowRun.create({ data: { key, resultId: created.id } });
-      await tx.workflowTaskRule.update({ where: { id: rule.id }, data: { latestTaskId: created.id, nextAt: config.recurrence.mode === "afterCompletion" ? null : nextOccurrence(config.recurrence, nextAt) } });
+      await tx.workflowTaskRule.update({ where: { id: rule.id }, data: { latestTaskId: created.id, nextAt: following } });
       return 1;
     }, { timeout: 20000 });
   }
