@@ -122,6 +122,7 @@ export function Sidebar() {
       label: brand === "hadar" && cat.id === "clientes" ? "Comercial" : cat.label,
       items: cat.items.filter((item) => {
         if (isAdmin) return true;
+        if (item.href === "/minha-semana" && user?.weeklyCheckin?.configured) return true;
         if (item.href === "/tarefas-recorrentes") return ["tarefas", "meu-trabalho", "calendario"].some(key => ["view", "edit"].includes(perms[key]));
         if (!item.permKey) return true;
         const level = perms[item.permKey] || "none";
