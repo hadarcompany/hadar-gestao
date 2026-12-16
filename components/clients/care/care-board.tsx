@@ -1,37 +1,71 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronRight, ClipboardList, Gauge, HeartHandshake, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { canEdit } from "@/lib/permissions";
-import { apiJson, buttonClass, fieldClass, ErrorNotice } from "@/components/workflows/controls";
-import { INACTIVE_REASONS, OBJECTIVES, slotLabel } from "@/lib/traffic/metrics";
-import { LEVELS } from "@/lib/traffic/analysis";
+import { apiJson, ErrorNotice } from "@/components/workflows/controls";
+import { INACTIVE_REASONS, objectiveLabel, slotLabel } from "@/lib/traffic/metrics";
+import type { Level, Tone } from "@/lib/traffic/analysis";
 import { CareDetailScreen } from "./care-detail";
-import { Pill, healthLabel, healthTone } from "./shared";
+import { Avatar, Dot, ScoreRing, Segmented, Sparkline, heading, healthTone, label, quietButton, scoreTone } from "./shared";
 
 interface CareClient {
   id: string; name: string; logoUrl: string | null;
-  traffic: { status: string; inactiveReason: string; objective: string; ownerId: string | null; configured: boolean } | null;
+  traffic: { status: string; inactiveReason: string; ownerId: string | null; campaigns: { name: string; objective: string }[]; configured: boolean } | null;
   slots: { date: string; filled: boolean; due: boolean }[];
   pending: string[]; renewalAlert: boolean;
-  latest: { slotDate: string; score: number | null; level: keyof typeof LEVELS | null } | null;
+  latest: { slotDate: string; score: number | null; level: Level | null } | null;
+  history: { slotDate: string; score: number | null }[];
   nps: { churnAvg: number; qualityAvg: number; npsScore: number } | null;
-  relationship: { follow: boolean; adsTemperature: string };
+  relationship: { follow: boolean };
 }
 interface Summary { today: string; month: number; year: number; weekSlots: string[]; clients: CareClient[] }
+type Group = "attention" | "ok" | "unset" | "inactive";
+type Filter = "all" | "attention" | "active" | "inactive";
 
-const FILTERS = [
-  ["all", "Todos"], ["pending", "Métricas pendentes"], ["renewal", "Alerta de saldo"], ["active", "Tráfego ativo"], ["no-nps", "Sem NPS no mês"], ["follow", "Acompanhar relacionamento"],
-] as const;
-type Filter = (typeof FILTERS)[number][0];
+/** Why a client needs attention, most urgent first. */
+function attention(client: CareClient): { tone: Tone; text: string }[] {
+  const reasons: { tone: Tone; text: string }[] = [];
+  if (client.renewalAlert) reasons.push({ tone: "warn", text: client.traffic?.status === "inativo" ? `${INACTIVE_REASONS.find(item => item.value === client.traffic?.inactiveReason)?.label} · avisar cliente` : "Créditos vencidos" });
+  if (client.pending.length) reasons.push({ tone: "warn", text: client.pending.length === 1 ? `${slotLabel(client.pending[0])} pendente` : `${client.pending.length} medições pendentes` });
+  if (client.traffic?.status === "ativo" && !client.traffic.configured) reasons.push({ tone: "info", text: "Criar campanha" });
+  if (client.traffic?.status === "ativo" && (client.latest?.level === "critico" || client.latest?.level === "atencao")) reasons.push({ tone: client.latest.level === "critico" ? "bad" : "warn", text: client.latest.level === "critico" ? "Tráfego crítico" : "Tráfego em atenção" });
+  if (client.nps && client.nps.churnAvg < 2.5) reasons.push({ tone: "bad", text: "Risco de churn" });
+  if (client.relationship.follow) reasons.push({ tone: "info", text: "Acompanhar relacionamento" });
+  return reasons;
+}
+function groupOf(client: CareClient, reasons: unknown[]): Group {
+  if (reasons.length) return "attention";
+  if (client.traffic?.status === "inativo") return "inactive";
+  if (client.traffic?.status === "ativo") return "ok";
+  return "unset";
+}
+const GROUPS: { key: Group; title: string }[] = [
+  { key: "attention", title: "Precisa de atenção" }, { key: "ok", title: "Em dia" }, { key: "unset", title: "Sem status de tráfego" }, { key: "inactive", title: "Tráfego inativo" },
+];
 
-function Stat({ icon: Icon, label, value, hint, tone = "text-gray-900" }: { icon: typeof Gauge; label: string; value: string; hint: string; tone?: string }) {
-  return <div className="rounded-2xl border border-gray-200 bg-white p-4">
-    <div className="flex items-center justify-between text-sm font-medium text-gray-600">{label}<Icon size={18} className="text-gray-400" /></div>
-    <p className={`mt-2 text-3xl font-bold tabular-nums ${tone}`}>{value}</p>
-    <p className="mt-1 text-xs text-gray-500">{hint}</p>
-  </div>;
+function Row({ client, reasons, onOpen }: { client: CareClient; reasons: { tone: Tone; text: string }[]; onOpen: () => void }) {
+  const traffic = client.traffic, active = traffic?.status === "ativo", inactive = traffic?.status === "inativo";
+  const subtitle = active ? (traffic.campaigns.length ? traffic.campaigns.map(campaign => campaign.name || objectiveLabel(campaign.objective)).join(" · ") : "Sem campanhas")
+    : inactive ? INACTIVE_REASONS.find(item => item.value === traffic.inactiveReason)?.label : "Tráfego não informado";
+  return <li>
+    <button type="button" onClick={onOpen} className="group flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none active:bg-gray-100 sm:px-5">
+      <Avatar name={client.name} src={client.logoUrl} size={40} />
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate text-[15px] font-medium ${inactive && !reasons.length ? "text-gray-500" : "text-gray-900"}`}>{client.name}</span>
+        {reasons.length ? <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">{reasons.slice(0, 2).map(reason => <Dot key={reason.text} tone={reason.tone}>{reason.text}</Dot>)}{reasons.length > 2 && <span className="text-xs text-gray-400">+{reasons.length - 2}</span>}</span>
+          : <span className="mt-0.5 block truncate text-[13px] text-gray-500">{subtitle}</span>}
+      </span>
+      {active && <span className="hidden md:block"><Sparkline values={client.history.map(point => point.score)} width={84} height={28} tone={scoreTone(client.latest?.score)} /></span>}
+      {active && <span className="flex flex-col items-center gap-0.5"><ScoreRing score={client.latest?.score ?? null} size={38} stroke={3.5} /><span className="text-[10px] text-gray-400">tráfego</span></span>}
+      <span className="hidden w-14 flex-col items-end sm:flex">
+        {client.nps ? <><span className={`text-[15px] font-semibold tabular-nums ${heading} ${healthTone(client.nps.churnAvg) === "bad" ? "text-red-700" : "text-gray-900"}`}>{client.nps.npsScore.toFixed(1)}</span><span className="text-[10px] text-gray-400">NPS</span></>
+          : <span className="text-[11px] text-gray-400">sem NPS</span>}
+      </span>
+      <ChevronRight size={18} className="shrink-0 text-gray-300 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+    </button>
+  </li>;
 }
 
 /** Hadar: one list for traffic, NPS and relationship; each client opens full screen. */
@@ -41,6 +75,7 @@ export function ClientCareBoard({ onOpenProfile }: { onOpenProfile: (id: string)
   const [data, setData] = useState<Summary | null>(null), [error, setError] = useState("");
   const [search, setSearch] = useState(""), [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
 
   const load = useCallback(async () => {
     try { setData(await apiJson("/api/clients/care")); setError(""); }
@@ -59,79 +94,72 @@ export function ClientCareBoard({ onOpenProfile }: { onOpenProfile: (id: string)
     window.history.replaceState(null, "", url);
   };
 
-  const clients = data?.clients || [];
-  const visible = useMemo(() => clients.filter(client => {
-    if (!client.name.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR"))) return false;
-    if (filter === "pending") return client.pending.length > 0;
-    if (filter === "renewal") return client.renewalAlert;
+  const rows = useMemo(() => (data?.clients || []).map(client => { const reasons = attention(client); return { client, reasons, group: groupOf(client, reasons) }; }), [data]);
+  const counts = { attention: rows.filter(row => row.group === "attention").length, active: rows.filter(row => row.client.traffic?.status === "ativo").length, inactive: rows.filter(row => row.client.traffic?.status === "inativo").length };
+  const visible = rows.filter(({ client, group }) => {
+    if (!client.name.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR"))) return false;
+    if (filter === "attention") return group === "attention";
     if (filter === "active") return client.traffic?.status === "ativo";
-    if (filter === "no-nps") return !client.nps;
-    if (filter === "follow") return client.relationship.follow;
+    if (filter === "inactive") return client.traffic?.status === "inativo";
     return true;
-  }).sort((a, b) => Number(b.renewalAlert) - Number(a.renewalAlert) || b.pending.length - a.pending.length || a.name.localeCompare(b.name, "pt-BR")), [clients, search, filter]);
+  });
+  const urgency = (row: (typeof rows)[number]) => row.reasons.reduce((sum, reason) => sum + (reason.tone === "bad" ? 3 : reason.tone === "warn" ? 2 : 1), 0);
 
-  const scored = clients.filter(client => client.nps);
-  const avgNps = scored.length ? scored.reduce((sum, client) => sum + client.nps!.npsScore, 0) / scored.length : null;
-  const quality = clients.filter(client => client.traffic?.status === "ativo" && client.latest?.score != null);
-  const avgQuality = quality.length ? Math.round(quality.reduce((sum, client) => sum + client.latest!.score!, 0) / quality.length) : null;
-  const pending = clients.filter(client => client.pending.length).length;
-  const renewal = clients.filter(client => client.renewalAlert).length;
+  const scored = rows.filter(row => row.client.nps);
+  const avgNps = scored.length ? scored.reduce((sum, row) => sum + row.client.nps!.npsScore, 0) / scored.length : null;
+  const quality = rows.filter(row => row.client.traffic?.status === "ativo" && row.client.latest?.score != null);
+  const avgQuality = quality.length ? Math.round(quality.reduce((sum, row) => sum + row.client.latest!.score!, 0) / quality.length) : null;
   const monthLabel = data ? new Date(Date.UTC(data.year, data.month - 1, 1)).toLocaleString("pt-BR", { month: "long", timeZone: "UTC" }) : "";
 
-  return <section className="space-y-5">
-    <div><h2 className="text-lg font-semibold text-gray-900">Tráfego, NPS e relacionamento</h2>
-      <p className="mt-1 text-sm text-gray-600">Clique em um cliente para abrir o acompanhamento completo. As métricas de tráfego são preenchidas toda terça e sexta.</p></div>
-
-    {data && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Stat icon={ClipboardList} label="Métricas pendentes" value={String(pending)} hint={`Semana: ${data.weekSlots.map(slotLabel).join(" e ")}`} tone={pending ? "text-amber-700" : "text-emerald-700"} />
-      <Stat icon={AlertTriangle} label="Alertas de saldo" value={String(renewal)} hint="Anúncios parados por saldo ou pagamento" tone={renewal ? "text-red-700" : "text-gray-900"} />
-      <Stat icon={Gauge} label="Qualidade média do tráfego" value={avgQuality === null ? "—" : String(avgQuality)} hint={`${quality.length} cliente(s) ativo(s) com medição`} />
-      <Stat icon={HeartHandshake} label={`NPS médio de ${monthLabel}`} value={avgNps === null ? "—" : avgNps.toFixed(1)} hint={`${scored.length} de ${clients.length} cliente(s) avaliados`} />
+  return <section className="space-y-6">
+    {/* Summary */}
+    {data && <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[18px] border border-gray-200/70 bg-gray-200/70 lg:grid-cols-4">
+      <div className="bg-white p-5"><p className={label}>Precisam de atenção</p>
+        <p className={`mt-2 text-[30px] font-semibold leading-none tabular-nums ${heading} ${counts.attention ? "text-amber-700" : "text-gray-900"}`}>{counts.attention}</p>
+        <p className="mt-2 text-xs text-gray-500">Semana: {data.weekSlots.map(slot => slotLabel(slot).split(" ")[0].toLowerCase()).join(" e ")}</p></div>
+      <div className="flex items-center gap-4 bg-white p-5"><ScoreRing score={avgQuality} size={56} stroke={5} />
+        <div><p className={label}>Qualidade do tráfego</p><p className="mt-1 text-xs text-gray-500">{quality.length} de {counts.active} ativos medidos</p></div></div>
+      <div className="flex items-center gap-4 bg-white p-5"><ScoreRing score={avgNps === null ? null : Math.round(avgNps * 20)} size={56} stroke={5} />
+        <div><p className={label}>NPS de {monthLabel}</p><p className={`mt-0.5 text-lg font-semibold tabular-nums text-gray-900 ${heading}`}>{avgNps === null ? "–" : avgNps.toFixed(1)}<span className="text-xs font-normal text-gray-400"> /5</span></p>
+          <p className="text-xs text-gray-500">{scored.length} de {rows.length} avaliados</p></div></div>
+      <div className="bg-white p-5"><p className={label}>Tráfego ativo</p>
+        <p className={`mt-2 text-[30px] font-semibold leading-none tabular-nums text-gray-900 ${heading}`}>{counts.active}<span className="text-base font-normal text-gray-400"> /{rows.length}</span></p>
+        <p className="mt-2 text-xs text-gray-500">{counts.inactive} inativo{counts.inactive === 1 ? "" : "s"}</p></div>
     </div>}
 
-    <div className="flex flex-wrap items-center gap-3">
-      <label className="relative block w-full sm:w-72"><span className="sr-only">Buscar cliente</span>
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-        <input className={`${fieldClass} pl-9`} placeholder="Buscar cliente" value={search} onChange={e => setSearch(e.target.value)} /></label>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtros">{FILTERS.map(([key, label]) =>
-        <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
-          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${filter === key ? "border-accent bg-accent/10 text-accent-dark" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}>{label}</button>)}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Segmented label="Filtrar clientes" value={filter} onChange={setFilter} options={[
+        { value: "all", label: "Todos" }, { value: "attention", label: "Atenção", count: counts.attention }, { value: "active", label: "Ativos", count: counts.active }, { value: "inactive", label: "Inativos", count: counts.inactive },
+      ]} />
+      <label className="relative block w-full sm:w-64"><span className="sr-only">Buscar cliente</span>
+        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <input className="h-9 w-full rounded-xl border-0 bg-gray-100 pl-9 pr-3 text-[13px] text-gray-900 placeholder:text-gray-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent/40" placeholder="Buscar" value={search} onChange={e => setSearch(e.target.value)} /></label>
     </div>
 
     <ErrorNotice error={error} />
-    {error && <button type="button" className={buttonClass} onClick={() => void load()}>Recarregar</button>}
-    {!data && !error && <p role="status" className="py-12 text-sm text-gray-600">Carregando clientes…</p>}
+    {error && <button type="button" className={quietButton} onClick={() => void load()}>Tentar novamente</button>}
+    {!data && !error && <div role="status" aria-busy="true" className="space-y-3">{[0, 1, 2, 3, 4].map(index => <div key={index} className="h-16 animate-pulse rounded-2xl bg-gray-200/60" />)}<span className="sr-only">Carregando clientes…</span></div>}
 
-    {data && <ul className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white">
-      {visible.map(client => {
-        const traffic = client.traffic;
-        const reason = INACTIVE_REASONS.find(item => item.value === traffic?.inactiveReason)?.label;
-        const objective = OBJECTIVES.find(item => item.value === traffic?.objective)?.label;
-        return <li key={client.id}>
-          <button type="button" onClick={() => open(client.id)} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 text-left hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none md:grid-cols-[auto_minmax(10rem,1.4fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(7rem,0.8fr)_minmax(7rem,0.8fr)_auto]">
-            <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-100 text-xs font-bold text-gray-600">
-              {client.logoUrl ? <img src={client.logoUrl} alt="" className="h-full w-full object-cover" /> : client.name.charAt(0).toUpperCase()}
-            </span>
-            <span className="min-w-0"><span className="block truncate font-medium text-gray-900">{client.name}</span>
-              <span className="block truncate text-xs text-gray-500">{traffic?.status === "ativo" ? objective || "Objetivo não informado" : traffic?.status === "inativo" ? reason : "Tráfego não informado"}</span></span>
-            <span className="col-span-3 col-start-2 flex flex-wrap gap-1.5 md:col-span-1 md:col-start-auto">
-              {client.renewalAlert && <Pill tone="bad"><AlertTriangle size={12} />Renovar pagamento</Pill>}
-              {traffic?.status === "ativo" ? <Pill tone="good">Ativo</Pill> : traffic?.status === "inativo" ? <Pill tone="muted">Inativo</Pill> : <Pill tone="muted">Sem status</Pill>}
-              {traffic?.status === "ativo" && !traffic.configured && <Pill tone="warn">Montar tabela</Pill>}
-            </span>
-            <span className="col-span-3 col-start-2 flex flex-wrap gap-1.5 md:col-span-1 md:col-start-auto" aria-label="Medições da semana">
-              {traffic?.status === "ativo" ? client.slots.map(slot => <Pill key={slot.date} tone={slot.filled ? "good" : slot.due ? "warn" : "muted"} title={slot.filled ? "Preenchida" : slot.due ? "Pendente" : "Ainda não chegou"}>{slotLabel(slot.date).split(" ")[0]} {slot.filled ? "✓" : slot.due ? "!" : "·"}</Pill>) : <span className="text-xs text-gray-400">—</span>}
-              {client.pending.some(slot => slot < data.weekSlots[0]) && <Pill tone="bad">Atrasada</Pill>}
-            </span>
-            <span className="col-start-2 md:col-start-auto">{client.latest?.level ? <Pill tone={LEVELS[client.latest.level].tone} title={`Última medição: ${slotLabel(client.latest.slotDate)}`}>Tráfego {client.latest.score}</Pill> : <span className="text-xs text-gray-400">Sem medição</span>}</span>
-            <span>{client.nps ? <Pill tone={healthTone(client.nps.churnAvg)} title={`Churn ${client.nps.churnAvg} · Qualidade ${client.nps.qualityAvg}`}>NPS {client.nps.npsScore.toFixed(1)} · {healthLabel(client.nps.churnAvg)}</Pill> : <span className="text-xs text-gray-400">Sem NPS</span>}</span>
-            <ChevronRight size={18} className="row-start-1 col-start-3 text-gray-400 md:col-start-auto md:row-start-auto" aria-hidden="true" />
-          </button>
-        </li>;
-      })}
-      {!visible.length && <li className="p-8 text-center text-sm text-gray-600">{clients.length ? "Nenhum cliente neste filtro." : "Nenhum cliente ativo."}</li>}
-    </ul>}
+    {data && GROUPS.map(({ key, title }) => {
+      const items = visible.filter(row => row.group === key).sort((a, b) => key === "attention" ? urgency(b) - urgency(a) || a.client.name.localeCompare(b.client.name, "pt-BR") : a.client.name.localeCompare(b.client.name, "pt-BR"));
+      if (!items.length) return null;
+      const collapsible = key === "inactive" && filter !== "inactive" && !search;
+      const expanded = !collapsible || showInactive;
+      return <div key={key}>
+        <div className="mb-2 flex items-center justify-between px-1">
+          {collapsible ? <button type="button" aria-expanded={expanded} onClick={() => setShowInactive(!showInactive)} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-500 hover:text-gray-900">
+            {title}<span className="tabular-nums text-gray-400">{items.length}</span><ChevronDown size={14} className={`transition-transform ${expanded ? "rotate-180" : ""}`} /></button>
+            : <h3 className="inline-flex items-center gap-2 text-[13px] font-medium text-gray-500">{key === "attention" && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}{title}<span className="tabular-nums text-gray-400">{items.length}</span></h3>}
+        </div>
+        {expanded && <ul className="divide-y divide-gray-100 overflow-hidden rounded-[18px] border border-gray-200/70 bg-white">
+          {items.map(row => <Row key={row.client.id} client={row.client} reasons={row.reasons} onOpen={() => open(row.client.id)} />)}
+        </ul>}
+      </div>;
+    })}
+    {data && !visible.length && <p className="rounded-[18px] border border-dashed border-gray-300 p-10 text-center text-[13px] text-gray-500">{rows.length ? "Nenhum cliente encontrado." : "Nenhum cliente ativo."}</p>}
 
-    {openId && <CareDetailScreen clientId={openId} editable={editable} onClose={() => open(null)} onChanged={() => void load()} onOpenProfile={onOpenProfile} />}
+    {openId && <CareDetailScreen clientId={openId} editable={editable}
+      initialSection={rows.find(row => row.client.id === openId)?.client.traffic?.status === "inativo" && !rows.find(row => row.client.id === openId)?.client.renewalAlert ? "relationship" : "traffic"}
+      onClose={() => open(null)} onChanged={() => void load()} onOpenProfile={onOpenProfile} />}
   </section>;
 }

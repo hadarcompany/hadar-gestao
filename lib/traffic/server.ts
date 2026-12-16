@@ -4,8 +4,8 @@ import { instanceBrand } from "../instance-brand";
 import { addDaysToKey, getTodayKey } from "../dates";
 import { canView, isAdmin } from "../permissions";
 import { operationFields } from "../client-operations";
-import { analyzeEntry } from "./analysis";
-import { RENEWAL_REASONS, pendingSlots, readEntryValues, readMetrics, slotLabel, tracksMetrics, weekSlots } from "./metrics";
+import { analyzeCampaigns, levelOf } from "./analysis";
+import { RENEWAL_REASONS, pendingSlots, readCampaigns, readEntryValues, slotLabel, tracksMetrics, weekSlots } from "./metrics";
 import type { AuthUser } from "@/types/auth";
 
 /** Every client-care route and notification exists only in the Hadar instance. */
@@ -56,22 +56,30 @@ export async function careSummary(today = getTodayKey()) {
     clients: clients.map(client => {
       const profile = client.trafficProfile;
       const status = profile?.status || "";
+      const active = tracksMetrics(status);
       const filled = client.trafficEntries.map(entry => entry.slotDate);
-      const latest = client.trafficEntries[0];
-      const metrics = readMetrics(profile?.metrics);
-      const analysis = latest && metrics.length ? analyzeEntry(metrics, readEntryValues(latest.values), profile?.objective || "", readEntryValues(client.trafficEntries[1]?.values)) : null;
+      const campaigns = readCampaigns(profile?.metrics, profile?.objective);
+      const values = client.trafficEntries.map(entry => readEntryValues(entry.values));
+      // Oldest → newest score history for the sparkline (last 8 checkpoints).
+      const history = active ? client.trafficEntries.slice(0, 8).map((entry, index) => ({ slotDate: entry.slotDate, score: analyzeCampaigns(campaigns, values[index], values[index + 1]).score })).reverse() : [];
+      const latest = history[history.length - 1];
       const operation = operationFields(client.operations?.fields);
       const score = scoreByClient.get(client.id);
       return {
         id: client.id, name: client.name,
         logoUrl: media.logo(client.id),
-        traffic: profile ? { status, inactiveReason: profile.inactiveReason, objective: profile.objective, ownerId: profile.ownerId, configured: metrics.length > 0 } : null,
+        traffic: profile ? {
+          status, inactiveReason: profile.inactiveReason, ownerId: profile.ownerId,
+          campaigns: campaigns.filter(campaign => campaign.active).map(campaign => ({ name: campaign.name, objective: campaign.objective })),
+          configured: campaigns.some(campaign => campaign.active && campaign.metrics.length),
+        } : null,
         slots: slots.map(date => ({ date, filled: filled.includes(date), due: date <= today })),
-        pending: tracksMetrics(status) ? pendingSlots(today, profile?.statusSince ?? null, filled) : [],
-        renewalAlert: (status === "inativo" && RENEWAL_REASONS.has(profile?.inactiveReason || "")) || operation.creditStatus === "vencido",
-        latest: latest ? { slotDate: latest.slotDate, score: analysis?.score ?? null, level: analysis?.level ?? null } : null,
+        pending: active ? pendingSlots(today, profile?.statusSince ?? null, filled) : [],
+        renewalAlert: status === "inativo" ? RENEWAL_REASONS.has(profile?.inactiveReason || "") : operation.creditStatus === "vencido",
+        latest: latest ? { slotDate: latest.slotDate, score: latest.score, level: levelOf(latest.score) } : null,
+        history,
         nps: score ? healthAverages(score) : null,
-        relationship: { follow: operation.relationship, adsTemperature: operation.temperature },
+        relationship: { follow: operation.relationship },
       };
     }),
   };

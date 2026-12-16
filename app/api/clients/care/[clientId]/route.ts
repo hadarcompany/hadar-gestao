@@ -4,7 +4,7 @@ import { workflowAuth, workflowError, text } from "@/lib/workflows/http";
 import { getTodayKey } from "@/lib/dates";
 import { loadMediaIndex } from "@/lib/media";
 import { HEALTH_FIELDS, healthAverages, trafficGate } from "@/lib/traffic/server";
-import { EMPTY_PROFILE, isSlotDate, normalizeEntryValues, normalizeProfile, pendingSlots, readEntryValues, readMetrics, tracksMetrics } from "@/lib/traffic/metrics";
+import { EMPTY_PROFILE, isSlotDate, normalizeEntryValues, normalizeProfile, pendingSlots, readCampaigns, readEntryValues, tracksMetrics } from "@/lib/traffic/metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +15,8 @@ function profileView(profile: Awaited<ReturnType<typeof prisma.clientTrafficProf
   if (!profile) return { ...EMPTY_PROFILE, statusSince: null, version: 0, updatedAt: null };
   return {
     status: profile.status, inactiveReason: profile.inactiveReason, inactiveNote: profile.inactiveNote,
-    objective: profile.objective, hasConversionReport: profile.hasConversionReport, ownerId: profile.ownerId,
-    notes: profile.notes, metrics: readMetrics(profile.metrics), statusSince: profile.statusSince,
+    hasConversionReport: profile.hasConversionReport, ownerId: profile.ownerId,
+    notes: profile.notes, campaigns: readCampaigns(profile.metrics, profile.objective), statusSince: profile.statusSince,
     version: profile.version, updatedAt: profile.updatedAt,
   };
 }
@@ -82,7 +82,9 @@ export async function PATCH(req: Request, { params }: Context) {
         // The status date drives Tuesday/Friday charges and renewal reminders.
         const changed = !old || old.status !== input.status || old.inactiveReason !== input.inactiveReason;
         const statusSince = input.status ? (changed ? today : old?.statusSince || today) : null;
-        const data = { ...input, metrics: input.metrics as unknown as Prisma.InputJsonArray, statusSince, updatedById: auth.id };
+        // Campaigns live in the `metrics` JSON column (no schema change); `objective` keeps the first one for reference.
+        const { campaigns, ...rest } = input;
+        const data = { ...rest, metrics: campaigns as unknown as Prisma.InputJsonArray, objective: campaigns[0]?.objective || "", statusSince, updatedById: auth.id };
         return tx.clientTrafficProfile.upsert({ where: { clientId }, create: { clientId, ...data, version: 1 }, update: { ...data, version: { increment: 1 } } });
       });
       return Response.json(profileView(saved));
@@ -96,10 +98,12 @@ export async function PATCH(req: Request, { params }: Context) {
         await prisma.clientTrafficEntry.deleteMany({ where: { clientId, slotDate } });
         return Response.json({ ok: true });
       }
-      const profile = await prisma.clientTrafficProfile.findUnique({ where: { clientId }, select: { metrics: true } });
-      const metrics = readMetrics(profile?.metrics);
-      if (!metrics.length) throw new Error("Monte a tabela de métricas deste cliente antes de preencher.");
-      const values = normalizeEntryValues(body.values, metrics);
+      const profile = await prisma.clientTrafficProfile.findUnique({ where: { clientId }, select: { metrics: true, objective: true } });
+      const campaigns = readCampaigns(profile?.metrics, profile?.objective);
+      if (!campaigns.some(campaign => campaign.metrics.length)) throw new Error("Crie uma campanha com métricas antes de preencher.");
+      // Keep values already stored for paused campaigns on this date.
+      const existing = await prisma.clientTrafficEntry.findUnique({ where: { clientId_slotDate: { clientId, slotDate } }, select: { values: true } });
+      const values = { ...readEntryValues(existing?.values), ...normalizeEntryValues(body.values, campaigns.filter(campaign => campaign.active)) };
       if (!Object.keys(values).length) throw new Error("Preencha pelo menos uma métrica.");
       const notes = text(body.notes, 2000);
       const entry = await prisma.clientTrafficEntry.upsert({

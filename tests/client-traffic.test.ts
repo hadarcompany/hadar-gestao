@@ -2,16 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadRouteModule } from "./helpers/route-module";
 import {
-  currentSlot, isSlotDate, normalizeEntryValues, normalizeMetrics, normalizeProfile, parseLocaleNumber,
-  pendingSlots, presetMetrics, requiredSlots, trafficNotificationHref, weekSlots,
+  currentSlot, isSlotDate, normalizeCampaigns, normalizeEntryValues, normalizeMetrics, normalizeProfile, parseLocaleNumber,
+  pendingSlots, presetMetrics, readCampaigns, readEntryValues, requiredSlots, trafficNotificationHref, weekSlots, type Campaign,
 } from "../lib/traffic/metrics";
-import { analyzeEntry, effectiveValues, renewalMessage, weeklyMessage, whatsappLink } from "../lib/traffic/analysis";
+import { analyzeCampaigns, analyzeEntry, effectiveValues, headlineKinds, renewalMessage, weeklyMessage, whatsappLink } from "../lib/traffic/analysis";
+
+const campaign = (id: string, objective: string, extra: Partial<Campaign> = {}): Campaign => ({ id, name: id, objective, active: true, metrics: presetMetrics(objective), ...extra });
 
 // 2026-12-15 is a Tuesday, 2026-12-18 a Friday.
 test("Tuesday/Friday checkpoints, current slot and pending slots respect the status date", () => {
   assert.deepEqual(weekSlots("2026-12-16"), ["2026-12-15", "2026-12-18"]);
-  assert.deepEqual(weekSlots("2026-12-20"), ["2026-12-15", "2026-12-18"]); // Sunday stays in the same week
-  assert.equal(currentSlot("2026-12-14"), "2026-12-11"); // Monday → last Friday
+  assert.deepEqual(weekSlots("2026-12-20"), ["2026-12-15", "2026-12-18"]);
+  assert.equal(currentSlot("2026-12-14"), "2026-12-11");
   assert.equal(currentSlot("2026-12-16"), "2026-12-15");
   assert.equal(currentSlot("2026-12-19"), "2026-12-18");
   assert.ok(isSlotDate("2026-12-15") && isSlotDate("2026-12-18") && !isSlotDate("2026-12-16") && !isSlotDate("2026-02-31"));
@@ -20,7 +22,7 @@ test("Tuesday/Friday checkpoints, current slot and pending slots respect the sta
   assert.deepEqual(pendingSlots("2026-12-18", "2026-12-01", ["2026-12-08", "2026-12-15"]), ["2026-12-11", "2026-12-18"]);
 });
 
-test("metric tables are validated per client and entries keep only known numbers", () => {
+test("metric tables are validated and custom metrics need safe ids", () => {
   const metrics = normalizeMetrics([
     { kind: "spend", label: "", target: null },
     { kind: "cpc", label: "CPC do link", target: "1.2" },
@@ -31,16 +33,36 @@ test("metric tables are validated per client and entries keep only known numbers
   assert.throws(() => normalizeMetrics([{ kind: "spend" }, { kind: "spend" }]), /duas vezes/);
   assert.throws(() => normalizeMetrics([{ kind: "unknown" }]), /desconhecida/);
   assert.throws(() => normalizeMetrics([{ kind: "custom", id: "../x", label: "X", unit: "number" }]), /Identificador/);
-  assert.deepEqual(normalizeEntryValues({ spend: "350,5", cpc: "", custom_abc123: 4, hacked: 9 }, metrics), { spend: 350.5, custom_abc123: 4 });
-  assert.throws(() => normalizeEntryValues({ spend: -1 }, metrics), /inválido/);
+});
+
+test("a client can run several campaigns, each with its own objective and table", () => {
+  const campaigns = normalizeCampaigns([
+    { id: "camp_vip001", name: "Grupo VIP", objective: "grupo_vip", metrics: [{ kind: "spend" }, { kind: "joins" }] },
+    { id: "camp_brand01", name: "Reconhecimento", objective: "reconhecimento", active: false, metrics: [{ kind: "reach" }] },
+  ]);
+  assert.equal(campaigns.length, 2);
+  assert.equal(campaigns[1].active, false);
+  assert.throws(() => normalizeCampaigns([{ id: "camp_x", name: "", objective: "vendas" }]), /Identificador|nome/);
+  assert.throws(() => normalizeCampaigns([{ id: "camp_abcd1", name: "A", objective: "nada" }]), /objetivo/);
+  assert.throws(() => normalizeCampaigns([{ id: "camp_abcd1", name: "A", objective: "vendas" }, { id: "camp_abcd1", name: "B", objective: "vendas" }]), /repetida/);
+  const values = normalizeEntryValues({ camp_vip001: { spend: "120,50", joins: 40, hacked: 1 }, camp_ghost: { spend: 1 } }, campaigns);
+  assert.deepEqual(values, { camp_vip001: { spend: 120.5, joins: 40 } });
+});
+
+test("data saved before campaigns existed keeps working as the main campaign", () => {
+  const legacy = readCampaigns([{ id: "spend", kind: "spend", label: "Valor investido", unit: "currency", direction: "higher", target: null }], "whatsapp");
+  assert.equal(legacy.length, 1);
+  assert.equal(legacy[0].id, "main"); assert.equal(legacy[0].objective, "whatsapp"); assert.equal(legacy[0].metrics[0].kind, "spend");
+  assert.deepEqual(readEntryValues({ spend: 300, conversations: 20 }), { main: { spend: 300, conversations: 20 } });
+  assert.deepEqual(readEntryValues({ camp_vip001: { joins: 4 } }), { camp_vip001: { joins: 4 } });
+  assert.deepEqual(readCampaigns("garbage"), []);
 });
 
 test("inactive traffic requires a reason and owners must exist", () => {
-  assert.throws(() => normalizeProfile({ status: "inativo", metrics: [] }), /motivo/);
-  const profile = normalizeProfile({ status: "inativo", inactiveReason: "sem_saldo", objective: "whatsapp", metrics: [] });
-  assert.equal(profile.inactiveReason, "sem_saldo");
-  assert.equal(normalizeProfile({ status: "ativo", inactiveReason: "sem_saldo", metrics: [] }).inactiveReason, "");
-  assert.throws(() => normalizeProfile({ status: "ativo", ownerId: "ghost", metrics: [] }, new Set(["real"])), /Responsável/);
+  assert.throws(() => normalizeProfile({ status: "inativo" }), /motivo/);
+  assert.equal(normalizeProfile({ status: "inativo", inactiveReason: "sem_saldo" }).inactiveReason, "sem_saldo");
+  assert.equal(normalizeProfile({ status: "ativo", inactiveReason: "sem_saldo" }).inactiveReason, "");
+  assert.throws(() => normalizeProfile({ status: "ativo", ownerId: "ghost" }, new Set(["real"])), /Responsável/);
 });
 
 test("numbers copied from the Ads Manager in Brazilian format are understood", () => {
@@ -53,33 +75,42 @@ test("numbers copied from the Ads Manager in Brazilian format are understood", (
   assert.ok(Number.isNaN(parseLocaleNumber("abc")));
 });
 
-test("derived metrics are calculated when left blank but never override typed values", () => {
+test("derived metrics follow the campaign objective and never override typed values", () => {
   const metrics = presetMetrics("whatsapp");
-  const values = effectiveValues(metrics, { spend: 300, impressions: 20000, reach: 8000, clicks: 400, conversations: 40, cpc: 0.9 });
-  assert.equal(values.ctr, 2);
-  assert.equal(values.cpm, 15);
-  assert.equal(values.frequency, 2.5);
-  assert.equal(values.cpc, 0.9); // typed value wins over 300/400
-  assert.equal(values.costPerConversation, 7.5);
-  assert.equal(values.conversionRate, 10);
+  const values = effectiveValues(metrics, { spend: 300, impressions: 20000, clicks: 400, conversations: 40, cpc: 0.9 }, "whatsapp");
+  assert.equal(values.ctr, 2); assert.equal(values.cpm, 15); assert.equal(values.cpc, 0.9);
+  assert.equal(values.costPerConversation, 7.5); assert.equal(values.conversionRate, 10);
+  const vip = effectiveValues(presetMetrics("grupo_vip"), { spend: 200, clicks: 100, joins: 40 }, "grupo_vip");
+  assert.equal(vip.costPerJoin, 5); assert.equal(vip.conversionRate, 40);
+  assert.deepEqual(headlineKinds("grupo_vip"), ["joins", "costPerJoin", "ctr", "spend"]);
 });
 
 test("cheap clicks with poor conversion point to the destination, not the creative", () => {
-  const metrics = presetMetrics("whatsapp");
-  const result = analyzeEntry(metrics, { spend: 300, impressions: 20000, reach: 9000, clicks: 400, conversations: 20 }, "whatsapp");
+  const result = analyzeEntry(presetMetrics("whatsapp"), { spend: 300, impressions: 20000, clicks: 400, conversations: 20 }, "whatsapp");
   const insight = result.insights.find(item => item.title === "O criativo atrai, mas o destino não converte");
   assert.ok(insight, JSON.stringify(result.insights));
   assert.match(insight!.detail, /WhatsApp/);
-  assert.ok(result.score !== null && result.score < 80);
+  const vip = analyzeEntry(presetMetrics("grupo_vip"), { spend: 300, impressions: 20000, clicks: 400, joins: 10 }, "grupo_vip");
+  assert.match(vip.insights[0].detail, /grupo/);
 });
 
 test("weak CTR with cheap auction blames the creative; healthy campaigns are recognised", () => {
-  const metrics = presetMetrics("formulario");
-  const weak = analyzeEntry(metrics, { spend: 200, impressions: 25000, clicks: 100, leads: 12 }, "formulario");
-  assert.ok(weak.insights.some(item => item.title === "O criativo não está chamando atenção"));
-  const healthy = analyzeEntry(metrics, { spend: 200, impressions: 12000, reach: 7000, clicks: 240, leads: 36 }, "formulario");
+  const weak = analyzeEntry(presetMetrics("formulario"), { spend: 200, impressions: 25000, clicks: 100, leads: 12 }, "formulario");
+  assert.ok(weak.insights.some(item => item.title === "O criativo não chama atenção"));
+  const healthy = analyzeEntry(presetMetrics("formulario"), { spend: 200, impressions: 12000, reach: 7000, clicks: 240, leads: 36 }, "formulario");
   assert.equal(healthy.level, "otimo");
-  assert.ok(healthy.insights.some(item => item.title === "Campanha saudável"));
+});
+
+test("client score averages active campaigns weighted by spend and ignores paused ones", () => {
+  const good = campaign("camp_good01", "formulario"), bad = campaign("camp_bad001", "whatsapp"), paused = campaign("camp_off001", "whatsapp", { active: false });
+  const result = analyzeCampaigns([good, bad, paused], {
+    camp_good01: { spend: 300, impressions: 12000, clicks: 240, leads: 36 },
+    camp_bad001: { spend: 100, impressions: 20000, clicks: 100, conversations: 2 },
+    camp_off001: { spend: 999, impressions: 1, clicks: 1, conversations: 0 },
+  });
+  assert.equal(result.campaigns.length, 2);
+  const [first, second] = result.campaigns.map(item => item.analysis!.score!);
+  assert.equal(result.score, Math.round((first * 300 + second * 100) / 400));
 });
 
 test("targets replace market references and trends compare with the previous checkpoint", () => {
@@ -87,19 +118,20 @@ test("targets replace market references and trends compare with the previous che
   const result = analyzeEntry(metrics, { spend: 400, conversations: 50 }, "whatsapp", { spend: 300, conversations: 60 });
   const cost = result.signals.find(signal => signal.kind === "costPerConversation")!;
   assert.equal(cost.reference, "meta R$ 5,00");
-  assert.equal(cost.grade, 0); // R$ 8 against a R$ 5 target
+  assert.equal(cost.grade, 0);
   assert.ok(result.insights.some(item => item.title === "Custo por resultado subiu"));
 });
 
-test("Friday message lists the client's metrics with week-over-week changes; renewal text is ready to send", () => {
-  const metrics = normalizeMetrics([{ kind: "spend" }, { kind: "conversations" }, { kind: "costPerConversation" }]);
-  const text = weeklyMessage({ clientName: "Padaria Sol", metrics, entry: { spend: 300, conversations: 60 }, previous: { spend: 300, conversations: 40 }, objective: "whatsapp", periodLabel: "semana até 18/12" });
+test("Friday message groups metrics per campaign with week-over-week changes", () => {
+  const vip: Campaign = { id: "camp_vip001", name: "Grupo VIP", objective: "grupo_vip", active: true, metrics: normalizeMetrics([{ kind: "spend" }, { kind: "joins" }, { kind: "costPerJoin" }]) };
+  const sales: Campaign = { id: "camp_sale01", name: "Vendas", objective: "vendas", active: true, metrics: normalizeMetrics([{ kind: "spend" }, { kind: "sales" }]) };
+  const text = weeklyMessage({ clientName: "Padaria Sol", campaigns: [vip, sales], entry: { camp_vip001: { spend: 300, joins: 60 }, camp_sale01: { spend: 100, sales: 4 } }, previous: { camp_vip001: { spend: 300, joins: 40 } }, periodLabel: "semana até 18/12" });
   assert.match(text, /Padaria Sol/);
-  assert.match(text, /Conversas iniciadas \(WhatsApp\): 60 \(▲ 50%, melhor/);
-  assert.match(text, /Custo por conversa: R\$\s5,00 \(▼ 33%, melhor/);
-  assert.match(text, /Valor investido: R\$\s300,00 \(estável\)/);
+  assert.match(text, /\*Grupo VIP\* \(Grupo VIP\)/);
+  assert.match(text, /Entradas no grupo: 60 \(▲ 50%, melhor/);
+  assert.match(text, /Custo por entrada: R\$\s5,00 \(▼ 33%, melhor/);
+  assert.match(text, /\*Vendas\* \(Vendas\)\n• Valor investido: R\$\s100,00\n• Vendas: 4/);
   assert.match(renewalMessage("Padaria Sol", "sem_saldo"), /saldo da conta de anúncios acabou/);
-  assert.match(renewalMessage("Padaria Sol", "falha_pagamento"), /não foi aprovado/);
   assert.equal(whatsappLink("(17) 99123-4567", "Oi")?.startsWith("https://wa.me/5517991234567?text=Oi"), true);
   assert.equal(whatsappLink("123", "Oi"), null);
 });

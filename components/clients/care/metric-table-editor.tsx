@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, Wand2 } from "lucide-react";
-import { buttonClass, fieldClass, primaryClass, ErrorNotice } from "@/components/workflows/controls";
+import { fieldClass, ErrorNotice } from "@/components/workflows/controls";
+import { quietButton as buttonClass, solidButton as primaryClass } from "./shared";
 import { CATALOG_BY_KIND, METRIC_CATALOG, OBJECTIVES, catalogDefinition, parseLocaleNumber, presetMetrics, type MetricDefinition, type MetricUnit } from "@/lib/traffic/metrics";
 
 const UNIT_LABELS: Record<MetricUnit, string> = { number: "Número", currency: "Valor (R$)", percent: "Porcentagem (%)", decimal: "Decimal" };
 const randomId = () => "custom_" + Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, "a").padEnd(6, "x");
 
 /** Per-client metric table: each client follows the metrics that make sense for it. */
-export function MetricTableEditor({ initial, objective, withSales, onCancel, onSave }: {
-  initial: MetricDefinition[]; objective: string; withSales: boolean;
+export function MetricTableEditor({ initial, objective, withSales, onCancel, onSave, saveLabel = "Salvar tabela" }: {
+  initial: MetricDefinition[]; objective: string; withSales: boolean; saveLabel?: string;
   onCancel: () => void; onSave: (metrics: MetricDefinition[]) => Promise<void>;
 }) {
   const [metrics, setMetrics] = useState<MetricDefinition[]>(initial);
@@ -51,12 +52,12 @@ export function MetricTableEditor({ initial, objective, withSales, onCancel, onS
   }
 
   return <div className="space-y-5">
-    <p className="text-sm text-gray-600">Escolha as métricas que você acompanha neste cliente, na ordem em que quer ver. A <strong>meta</strong> é opcional: quando preenchida, a nota de qualidade usa a meta no lugar da referência de mercado.</p>
+    <p className="text-[13px] leading-5 text-gray-500">Escolha as métricas desta campanha, na ordem em que quer ver. A meta é opcional: quando preenchida, a nota usa a meta no lugar da referência de mercado.</p>
     {!metrics.length && <div className="rounded-xl border border-dashed border-gray-300 p-5 text-center">
       <p className="text-sm text-gray-700">Nenhuma métrica ainda.</p>
       <button type="button" className={`${primaryClass} mt-3 inline-flex items-center gap-2`} onClick={applyPreset}><Wand2 size={16} />Começar com a sugestão{objectiveLabel ? ` para ${objectiveLabel}` : ""}</button>
     </div>}
-    {!!metrics.length && <div className="overflow-x-auto rounded-xl border border-gray-200">
+    {!!metrics.length && <div className="overflow-x-auto rounded-2xl border border-gray-200/70">
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead className="bg-gray-50 text-xs text-gray-600"><tr><th className="px-3 py-2">Métrica</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Meta</th><th className="px-3 py-2 text-right">Ordem</th></tr></thead>
         <tbody>{metrics.map((metric, index) => {
@@ -76,7 +77,7 @@ export function MetricTableEditor({ initial, objective, withSales, onCancel, onS
       </table>
     </div>}
     <div className="grid gap-4 md:grid-cols-2">
-      <div className="space-y-2 rounded-xl bg-gray-50 p-4">
+      <div className="space-y-2 rounded-2xl bg-gray-50 p-4">
         <p className="text-sm font-medium text-gray-800">Adicionar métrica do Facebook</p>
         <div className="flex gap-2">
           <select aria-label="Métrica do catálogo" className={fieldClass} value={catalogKind} onChange={e => setCatalogKind(e.target.value)}>
@@ -86,7 +87,7 @@ export function MetricTableEditor({ initial, objective, withSales, onCancel, onS
           <button type="button" className={`${buttonClass} inline-flex items-center gap-1`} disabled={!catalogKind} onClick={() => { setMetrics(list => [...list, catalogDefinition(catalogKind)]); setCatalogKind(""); }}><Plus size={14} />Adicionar</button>
         </div>
       </div>
-      <div className="space-y-2 rounded-xl bg-gray-50 p-4">
+      <div className="space-y-2 rounded-2xl bg-gray-50 p-4">
         <p className="text-sm font-medium text-gray-800">Criar métrica personalizada</p>
         <input aria-label="Nome da métrica personalizada" className={fieldClass} placeholder="Ex.: Agendamentos, Visitas à loja" maxLength={80} value={custom.label} onChange={e => setCustom({ ...custom, label: e.target.value })} />
         <div className="flex flex-wrap gap-2">
@@ -100,7 +101,7 @@ export function MetricTableEditor({ initial, objective, withSales, onCancel, onS
     <ErrorNotice error={error} />
     <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
       <button type="button" className={buttonClass} disabled={saving} onClick={onCancel}>Cancelar</button>
-      <button type="button" className={primaryClass} disabled={saving} onClick={() => void save()}>{saving ? "Salvando…" : "Salvar tabela"}</button>
+      <button type="button" className={primaryClass} disabled={saving} onClick={() => void save()}>{saving ? "Salvando…" : saveLabel}</button>
     </div>
   </div>;
 }
