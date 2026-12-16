@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { loadRouteModule } from "./helpers/route-module";
 import {
   currentSlot, isSlotDate, normalizeCampaigns, normalizeEntryValues, normalizeMetrics, normalizeProfile, parseLocaleNumber,
-  pendingSlots, presetMetrics, readCampaigns, readEntryValues, requiredSlots, trafficNotificationHref, weekSlots, type Campaign,
+  metricsMismatch, pendingSlots, presetMetrics, readCampaigns, retargetMetrics, readEntryValues, requiredSlots, trafficNotificationHref, weekSlots, type Campaign,
 } from "../lib/traffic/metrics";
 import { analyzeCampaigns, analyzeEntry, effectiveValues, headlineKinds, renewalMessage, weeklyMessage, whatsappLink } from "../lib/traffic/analysis";
 
@@ -130,7 +130,7 @@ test("Friday message groups metrics per campaign with week-over-week changes", (
   assert.match(text, /\*Grupo VIP\* \(Grupo VIP\)/);
   assert.match(text, /Entradas no grupo: 60 \(▲ 50%, melhor/);
   assert.match(text, /Custo por entrada: R\$\s5,00 \(▼ 33%, melhor/);
-  assert.match(text, /\*Vendas\* \(Vendas\)\n• Valor investido: R\$\s100,00\n• Vendas: 4/);
+  assert.match(text, /\*Vendas\* \(Vendas\)\n• Valor investido: R\$\s100,00\n• Quantidade de vendas: 4/);
   assert.match(renewalMessage("Padaria Sol", "sem_saldo"), /saldo da conta de anúncios acabou/);
   assert.equal(whatsappLink("(17) 99123-4567", "Oi")?.startsWith("https://wa.me/5517991234567?text=Oi"), true);
   assert.equal(whatsappLink("123", "Oi"), null);
@@ -162,4 +162,18 @@ test("client-care routes do not exist outside the Hadar instance", async () => {
   } finally {
     if (previous === undefined) delete process.env.INSTANCE_BRAND; else process.env.INSTANCE_BRAND = previous;
   }
+});
+
+test("changing a campaign objective swaps the result metrics and keeps the rest", () => {
+  const custom = { id: "custom_abcd", kind: "custom", label: "Visitas", unit: "number" as const, direction: "higher" as const, target: null };
+  const whatsapp = [...presetMetrics("whatsapp").map(metric => metric.kind === "cpc" ? { ...metric, target: 1.2 } : metric), custom];
+  assert.equal(metricsMismatch(whatsapp, "vendas"), true);
+  const sales = retargetMetrics(whatsapp, "vendas");
+  const kinds = sales.map(metric => metric.kind);
+  assert.ok(!kinds.includes("conversations") && !kinds.includes("costPerConversation"));
+  for (const kind of ["sales", "costPerSale", "revenue", "roas", "spend", "clicks"]) assert.ok(kinds.includes(kind), kind);
+  assert.equal(sales.find(metric => metric.kind === "cpc")?.target, 1.2);
+  assert.ok(sales.some(metric => metric.id === "custom_abcd"));
+  assert.equal(metricsMismatch(sales, "vendas"), false);
+  assert.equal(metricsMismatch(presetMetrics("whatsapp", true), "whatsapp"), false);
 });

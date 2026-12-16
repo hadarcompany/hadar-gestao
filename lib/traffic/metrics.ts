@@ -35,11 +35,11 @@ export const METRIC_CATALOG: CatalogMetric[] = [
   { kind: "leads", label: "Leads", unit: "number", direction: "higher" },
   { kind: "costPerLead", label: "Custo por lead", unit: "currency", direction: "lower", derived: true },
   { kind: "conversionRate", label: "Conversão do clique", unit: "percent", direction: "higher", derived: true, hint: "Resultados ÷ cliques." },
-  { kind: "sales", label: "Vendas", unit: "number", direction: "higher", hint: "Do pixel ou do relatório do cliente." },
+  { kind: "sales", label: "Quantidade de vendas", unit: "number", direction: "higher", hint: "Do pixel ou do relatório do cliente." },
   { kind: "costPerSale", label: "Custo por venda", unit: "currency", direction: "lower", derived: true },
   { kind: "closingRate", label: "Taxa de fechamento", unit: "percent", direction: "higher", derived: true, hint: "Vendas ÷ conversas ou leads." },
-  { kind: "revenue", label: "Faturamento", unit: "currency", direction: "higher" },
-  { kind: "roas", label: "ROAS", unit: "decimal", direction: "higher", derived: true, hint: "Faturamento ÷ investido." },
+  { kind: "revenue", label: "Valor em vendas", unit: "currency", direction: "higher" },
+  { kind: "roas", label: "ROAS", unit: "decimal", direction: "higher", derived: true, hint: "Valor em vendas ÷ investido." },
 ];
 
 export const CATALOG_BY_KIND = new Map(METRIC_CATALOG.map(metric => [metric.kind, metric]));
@@ -135,6 +135,31 @@ export function presetMetrics(objective: string, withSales = false): MetricDefin
   const base = OBJECTIVE_PRESETS[objective] || OBJECTIVE_PRESETS.outro;
   const extra = withSales && objective !== "vendas" && objective !== "reconhecimento" ? ["sales", "closingRate", "revenue", "roas"] : [];
   return [...base, ...extra.filter(kind => !base.includes(kind))].map(kind => catalogDefinition(kind));
+}
+
+/** Metrics tied to a specific objective's result; swapped when the objective changes. */
+const RESULT_FAMILY = new Set(["conversations", "costPerConversation", "joins", "costPerJoin", "leads", "costPerLead", "sales", "costPerSale", "closingRate", "revenue", "roas", "conversionRate"]);
+
+/**
+ * Adapts an existing table to a new objective: drops result metrics that belong
+ * to another objective, adds the new objective's ones, keeps everything else
+ * (reach metrics, custom metrics and targets) in place.
+ */
+export function retargetMetrics(metrics: MetricDefinition[], objective: string, withSales = false): MetricDefinition[] {
+  const wanted = presetMetrics(objective, withSales);
+  const wantedKinds = new Set(wanted.map(metric => metric.kind));
+  const kept = metrics.filter(metric => metric.id.startsWith("custom_") || !RESULT_FAMILY.has(metric.kind) || wantedKinds.has(metric.kind));
+  const have = new Set(kept.map(metric => metric.kind));
+  const missing = wanted.filter(metric => !have.has(metric.kind) && RESULT_FAMILY.has(metric.kind));
+  return [...kept, ...missing].slice(0, MAX_METRICS);
+}
+
+/** True when the table lacks the objective's main result metric (e.g. "Vendas" without sales). */
+export function metricsMismatch(metrics: MetricDefinition[], objective: string): boolean {
+  const result = RESULT_KIND[objective];
+  if (!result) return false;
+  const otherResults = ["conversations", "joins", "leads", "sales"].filter(kind => kind !== result && kind !== "sales");
+  return !metrics.some(metric => metric.kind === result) || metrics.some(metric => otherResults.includes(metric.kind));
 }
 
 export function catalogDefinition(kind: string): MetricDefinition {

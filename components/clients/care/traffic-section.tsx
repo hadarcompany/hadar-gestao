@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import { addDaysToKey } from "@/lib/dates";
 import { apiJson, fieldClass, ErrorNotice, Field } from "@/components/workflows/controls";
 import {
-  CATALOG_BY_KIND, INACTIVE_REASONS, RENEWAL_REASONS, currentSlot, objectiveLabel, parseLocaleNumber, slotLabel, weekday,
+  CATALOG_BY_KIND, INACTIVE_REASONS, RENEWAL_REASONS, currentSlot, metricsMismatch, objectiveLabel, parseLocaleNumber, slotLabel, weekday,
   type Campaign, type CampaignValues, type MetricDefinition,
 } from "@/lib/traffic/metrics";
 import { LEVELS, analyzeCampaigns, effectiveValues, formatMetric, headlineKinds, renewalMessage, weeklyMessage, whatsappLink, type Analysis } from "@/lib/traffic/analysis";
@@ -96,6 +96,9 @@ function CampaignCard({ campaign, entries, onEdit }: { campaign: Campaign; entri
       <Sparkline values={history} width={64} height={28} tone={scoreTone(analysis?.score)} />
       <ScoreRing score={analysis?.score ?? null} size={46} />
     </header>
+    {metricsMismatch(campaign.metrics, campaign.objective) && <p className="mt-4 text-[13px] text-amber-700">
+      As métricas desta campanha não combinam com o objetivo {objectiveLabel(campaign.objective)}.{onEdit && <> <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={onEdit}>Ajustar</button></>}
+    </p>}
     {!latest ? <p className="mt-5 text-[13px] text-gray-500">Sem medições ainda.</p> : <>
       <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4">
         {shown.map(kind => { const catalog = CATALOG_BY_KIND.get(kind)!; const metric = campaign.metrics.find(item => item.kind === kind); return <div key={kind}>

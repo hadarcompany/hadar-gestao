@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { fieldClass, ErrorNotice } from "@/components/workflows/controls";
-import { OBJECTIVES, objectiveLabel, presetMetrics, type Campaign } from "@/lib/traffic/metrics";
+import { OBJECTIVES, metricsMismatch, objectiveLabel, presetMetrics, retargetMetrics, type Campaign } from "@/lib/traffic/metrics";
 import { MetricTableEditor } from "./metric-table-editor";
 import { Dot, quietButton, softButton, solidButton } from "./shared";
 
@@ -41,13 +41,16 @@ export function CampaignManager({ initial, withSales, startWith = null, onCancel
     {campaigns.length > 0 && <ul className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200/70">
       {campaigns.map(campaign => <li key={campaign.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
         <input aria-label="Nome da campanha" className={`${fieldClass} min-w-[10rem] flex-1`} maxLength={60} value={campaign.name} onChange={e => update(campaign.id, { name: e.target.value })} />
-        <select aria-label={`Objetivo de ${campaign.name}`} className={`${fieldClass} w-auto`} value={campaign.objective} onChange={e => update(campaign.id, { objective: e.target.value })}>
+        <select aria-label={`Objetivo de ${campaign.name}`} className={`${fieldClass} w-auto`} value={campaign.objective} onChange={e => update(campaign.id, { objective: e.target.value, metrics: retargetMetrics(campaign.metrics, e.target.value, withSales) })}>
           {OBJECTIVES.map(objective => <option key={objective.value} value={objective.value}>{objective.label}</option>)}
         </select>
         <label className="inline-flex items-center gap-2 text-[13px] text-gray-700">
           <input type="checkbox" role="switch" className="h-4 w-4 accent-accent" checked={campaign.active} onChange={e => update(campaign.id, { active: e.target.checked })} />Ativa
         </label>
         <button type="button" className={softButton} onClick={() => setEditing(campaign.id)}>{campaign.metrics.length} métricas<ChevronRight size={15} /></button>
+        {metricsMismatch(campaign.metrics, campaign.objective) && <button type="button" className="basis-full text-left text-[13px] font-medium text-amber-700 hover:opacity-80" onClick={() => update(campaign.id, { metrics: retargetMetrics(campaign.metrics, campaign.objective, withSales) })}>
+          As métricas não combinam com o objetivo {objectiveLabel(campaign.objective)}. Ajustar automaticamente
+        </button>}
         <button type="button" className={`${quietButton} text-red-700`} aria-label={`Excluir ${campaign.name}`} onClick={() => { if (window.confirm(`Excluir a campanha “${campaign.name}”? O histórico dela deixa de aparecer.`)) setCampaigns(list => list.filter(item => item.id !== campaign.id)); }}><Trash2 size={15} /></button>
         {!campaign.active && <Dot tone="muted">Pausada</Dot>}
       </li>)}
