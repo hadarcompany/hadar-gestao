@@ -251,6 +251,8 @@ model Client {
   feedPreviews          SocialFeedPreview[]
   socialSeries          SocialSeries[]
   whatsappConversations WhatsAppConversation[]
+  trafficProfile        ClientTrafficProfile?
+  trafficEntries        ClientTrafficEntry[]
 
   @@map("clients")
 }
@@ -1267,6 +1269,40 @@ model ClientOperationReview {
   @@unique([clientId, cycle])
   @@index([clientId, checkedAt])
   @@map("client_operation_reviews")
+}
+/// Hadar only: paid traffic status and the per-client metric table.
+model ClientTrafficProfile {
+  clientId            String   @id
+  client              Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  status              String   @default("")
+  inactiveReason      String   @default("")
+  inactiveNote        String   @default("")
+  objective           String   @default("")
+  hasConversionReport Boolean  @default(false)
+  metrics             Json     @default("[]")
+  ownerId             String?
+  notes               String   @default("")
+  statusSince         String?
+  version             Int      @default(0)
+  updatedById         String?
+  updatedAt           DateTime @updatedAt
+  @@map("client_traffic_profiles")
+}
+/// Hadar only: metrics filled on each Tuesday/Friday checkpoint.
+model ClientTrafficEntry {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  slotDate    String
+  values      Json     @default("{}")
+  notes       String   @default("")
+  createdById String
+  updatedById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@unique([clientId, slotDate])
+  @@index([slotDate])
+  @@map("client_traffic_entries")
 }
 model WorkflowTaskRule {
   id String @id @default(cuid())

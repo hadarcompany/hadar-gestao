@@ -1,6 +1,6 @@
 "use client";
 import { BrandLoading } from "@/components/brand/loading-screen";
-import { useBrand } from "@/contexts/brand-context";
+import { useBrand, useInstance } from "@/contexts/brand-context";
 import { productBrand } from "@/lib/product-brand";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -82,6 +82,9 @@ const QUALITY_FIELDS: { key: keyof Omit<QualityScores, "avg">; label: string }[]
 // ── main component ──────────────────────────────────────────────
 export default function NpsPage() {
   const brand = useBrand(), product = productBrand(brand);
+  const instance = useInstance();
+  // Hadar evaluates NPS inside Clientes > Tráfego e relacionamento.
+  useEffect(() => { if (instance === "hadar") window.location.replace("/clientes?view=traffic"); }, [instance]);
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
   const [month, setMonth] = useState(CURRENT_MONTH);
   const [year, setYear] = useState(CURRENT_YEAR);

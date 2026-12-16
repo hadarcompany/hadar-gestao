@@ -12,6 +12,7 @@ import { type TaskData, type UserSummary } from "@/lib/types";
 import { Bell, BellRing, AtSign, ArrowLeftRight, Banknote, CheckCheck, Check, CircleAlert, ExternalLink, ListTodo, Loader2, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { chatNotificationHref } from "@/lib/team-chat";
+import { trafficNotificationHref } from "@/lib/traffic/metrics";
 
 interface NotificationItem {
   id: string;
@@ -93,7 +94,7 @@ export function NotificationBell() {
       const desktop = new window.Notification(item.title, { body: item.body || undefined, tag: item.id, icon: "/favicon.ico" });
       desktop.onclick = () => {
         window.focus();
-        window.location.href = chatNotificationHref(item.dedupeKey) || (item.taskId ? "/meu-trabalho" : "/financeiro");
+        window.location.href = chatNotificationHref(item.dedupeKey) || trafficNotificationHref(item.dedupeKey) || (item.taskId ? "/meu-trabalho" : "/financeiro");
         desktop.close();
       };
     });
@@ -202,7 +203,7 @@ export function NotificationBell() {
 
   async function openItem(n: NotificationItem) {
     markRead(n);
-    const chatHref = chatNotificationHref(n.dedupeKey);
+    const chatHref = chatNotificationHref(n.dedupeKey) || trafficNotificationHref(n.dedupeKey);
     if (chatHref) { window.location.href = chatHref; return; }
     if (!n.taskId) {
       if (n.type === "PAYMENT_RECEIVED" || n.type === "PAYMENT_OVERDUE") window.location.href = "/financeiro";

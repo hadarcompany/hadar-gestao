@@ -6,6 +6,7 @@ import { dateKeyToUTCDate, getTodayKey } from "@/lib/dates";
 import { canView } from "@/lib/permissions";
 import type { AuthUser } from "@/types/auth";
 import type { NotificationType } from "@prisma/client";
+import { ensureTrafficNotifications } from "@/lib/traffic/server";
 
 async function ensureOverdueTaskNotifications(userId: string) {
   const tasks = await prisma.task.findMany({
@@ -70,6 +71,8 @@ export async function GET(req: NextRequest) {
   await Promise.all([
     ensureOverdueTaskNotifications(auth.id),
     ensureOverduePaymentNotifications(auth),
+    // Hadar only; never blocks the bell (e.g. before the traffic tables exist).
+    ensureTrafficNotifications(auth).catch(error => console.error("TRAFFIC_NOTIFICATIONS", (error as { code?: string }).code || "failed")),
   ]);
 
   const hiddenTypes: NotificationType[] = canView(auth, "financeiro") ? [] : ["PAYMENT_RECEIVED", "PAYMENT_OVERDUE"];

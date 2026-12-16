@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useBrand } from "@/contexts/brand-context";
+import { useBrand, useInstance } from "@/contexts/brand-context";
 import { TeamUnreadBadge } from "@/components/team-unread-badge";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
@@ -108,6 +108,7 @@ const DEFAULT_PERMISSIONS: Record<string, string> = {
 export function Sidebar() {
   const pathname = usePathname();
   const brand = useBrand();
+  const instance = useInstance();
   const { user, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -121,6 +122,8 @@ export function Sidebar() {
       ...cat,
       label: brand === "hadar" && cat.id === "clientes" ? "Comercial" : cat.label,
       items: cat.items.filter((item) => {
+        // Hadar keeps NPS inside Clientes > Tráfego e relacionamento.
+        if (item.href === "/nps" && instance === "hadar") return false;
         if (isAdmin) return true;
         if (item.href === "/minha-semana" && user?.weeklyCheckin?.configured) return true;
         if (item.href === "/tarefas-recorrentes") return ["tarefas", "meu-trabalho", "calendario"].some(key => ["view", "edit"].includes(perms[key]));
@@ -129,7 +132,7 @@ export function Sidebar() {
         return level !== "none";
       }),
     })).filter((cat) => cat.items.length > 0);
-  }, [user, brand]);
+  }, [user, brand, instance]);
 
   const activeCategoryId = useMemo(() => {
     for (const cat of visibleCategories) {

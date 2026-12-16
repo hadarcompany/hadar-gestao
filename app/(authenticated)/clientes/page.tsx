@@ -24,6 +24,8 @@ import { WeeklyDemandPanel } from "@/components/clients/weekly-demand-panel";
 import { ClientChatPanel } from "@/components/clients/client-chat-panel";
 import { LOGO_FILE_ACCEPT, prepareClientLogo } from "@/lib/client-logo";
 import { OperationsTable } from "@/components/clients/operations-table";
+import { ClientCareBoard } from "@/components/clients/care/care-board";
+import { useInstance } from "@/contexts/brand-context";
 import { AsaasSyncControl } from "@/components/clients/asaas-sync-control";
 import { AsaasCustomerPanel } from "@/components/clients/asaas-customer-panel";
 import { DocumentsPanel } from "@/components/clients/documents-panel";
@@ -89,7 +91,10 @@ export default function ClientesPage() {
   const logoInput = useRef<HTMLInputElement>(null);
   const clientTabs = useRef<HTMLDivElement>(null);
   const [logoNotice, setLogoNotice] = useState("");
+  const instance = useInstance();
   const [view, setView] = useState<"clients" | "traffic">("clients");
+  // Bell notifications and the old /nps link open the traffic view directly.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("view") === "traffic") setView("traffic"); }, []);
   const [clients, setClients] = useState<ClientData[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -368,7 +373,9 @@ export default function ClientesPage() {
       </div>
 
       <div role="tablist" aria-label="Visualização dos clientes" className="mb-6 flex gap-2 border-b border-gray-200 pb-3">{([["clients", "Clientes"], ["traffic", "Tráfego e relacionamento"]] as const).map(([key,label]) => <button key={key} role="tab" aria-selected={view===key} onClick={()=>setView(key)} className={`rounded-lg px-4 py-2 text-sm font-medium ${view===key ? "bg-accent/10 text-accent-dark" : "text-gray-600 hover:bg-gray-100"}`}>{label}</button>)}</div>
-      {view === "traffic" ? <OperationsTable onOpenClient={id => { void fetchClientDetail(id, "GERAL"); setShowDetail(true); }} /> : <>
+      {view === "traffic" ? instance === "hadar"
+        ? <ClientCareBoard onOpenProfile={id => { void fetchClientDetail(id, "GERAL"); setShowDetail(true); }} />
+        : <OperationsTable onOpenClient={id => { void fetchClientDetail(id, "GERAL"); setShowDetail(true); }} /> : <>
       {renewalAlerts.length > 0 && (
         <div className="bg-accent/10 border border-accent/20 rounded-2xl p-4 mb-6 flex items-start gap-3 backdrop-blur-sm">
           <AlertCircle className="text-accent shrink-0 mt-0.5" size={18} />
