@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { withMedia } from "@/lib/media";
 import { resetChecklistForClone, TASK_INCLUDE } from "@/lib/task-transfer";
 import { labelAssignment, notifyLabelAssignment } from "@/lib/workflows/label-assignment";
+import { taskClientForProject } from "@/lib/project-client";
 
 /** Clona uma tarefa como registro independente: novo id, começa PENDING,
  * sem histórico de transferência, notificações ou dados de conclusão. */
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest, { params: routeParams }: { params: 
   const body = await req.json().catch(() => ({}));
 
   const clone = await prisma.$transaction(async tx => {
+    const inheritedClientId = await taskClientForProject(tx, original.projectId, original.clientId);
     const automatic = await labelAssignment(tx, [], original.labelIds);
     const assigned = automatic ?? original.assignees.map(item => item.userId);
     const clone = await tx.task.create({
@@ -43,7 +45,7 @@ export async function POST(req: NextRequest, { params: routeParams }: { params: 
       labelIds: original.labelIds,
       area: original.area,
       projectId: original.projectId,
-      clientId: original.clientId,
+      clientId: inheritedClientId,
       createdById: auth.id,
       assignees: {
         create: (Array.isArray(body.assigneeIds) ? body.assigneeIds : original.assignees.map((a) => a.userId)).map(

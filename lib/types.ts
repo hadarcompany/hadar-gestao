@@ -45,7 +45,7 @@ export interface TaskData {
   client: ClientSummary | null;
   area: string | null;
   projectId: string | null;
-  project?: { id: string; name: string } | null;
+  project?: { id: string; name: string; clientId?: string | null } | null;
   labelIds: string[];
   _count?: { updates: number; attachments?: number };
   createdBy: { id: string; name: string };

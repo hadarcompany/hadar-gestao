@@ -4,7 +4,7 @@ import { createNotification } from "@/lib/notifications";
 export const TASK_COMPACT_INCLUDE = {
   client: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
-  project: { select: { id: true, name: true } },
+  project: { select: { id: true, name: true, clientId: true } },
   _count: { select: { updates: true, attachments: true } },
   assignees: { include: { user: { select: { id: true, name: true } } } },
 } as const;
@@ -13,7 +13,7 @@ const TASK_INCLUDE = {
   client: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
   descriptionUpdatedBy: { select: { id: true, name: true } },
-  project: { select: { id: true, name: true } },
+  project: { select: { id: true, name: true, clientId: true } },
   _count: { select: { updates: true } },
   assignees: { include: { user: { select: { id: true, name: true } } } },
   attachments: {

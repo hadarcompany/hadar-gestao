@@ -36,7 +36,7 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-interface ProjectOption { id: string; name: string; status: string }
+interface ProjectOption { id: string; name: string; status: string; clientId: string | null }
 
 interface TaskDetailModalProps {
   open: boolean;
@@ -87,6 +87,9 @@ function TaskDetailContent({ open, onClose, task, onUpdated, onTaskChanged, onAt
   const [editTitle, setEditTitle] = useState("");
   const [editCategory, setEditCategory] = useState("");
   const [editClientId, setEditClientId] = useState("");
+  const selectedProject = projects.find(project => project.id === projectId);
+  const projectClientId = selectedProject ? selectedProject.clientId || "" : (projectId && projectId === task?.projectId ? task?.project?.clientId || "" : "");
+  const effectiveClientId = projectClientId || editClientId;
   const [editAssigneeIds, setEditAssigneeIds] = useState<string[]>([]);
   const [editStartDate, setEditStartDate] = useState("");
   const [editDueDate, setEditDueDate] = useState("");
@@ -156,10 +159,12 @@ function TaskDetailContent({ open, onClose, task, onUpdated, onTaskChanged, onAt
 
   useEffect(() => {
     if (!open) return;
-    fetch("/api/projects?summary=1")
+    const controller = new AbortController();
+    fetch("/api/projects?summary=1", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
-      .then(setProjects)
-      .catch(() => setProjects([]));
+      .then(data => { if (!controller.signal.aborted) setProjects(data); })
+      .catch(() => { if (!controller.signal.aborted) setProjects([]); });
+    return () => controller.abort();
   }, [open]);
 
   // Colar uma imagem em qualquer área livre do modal adiciona diretamente aos anexos.
@@ -338,7 +343,7 @@ function TaskDetailContent({ open, onClose, task, onUpdated, onTaskChanged, onAt
           payload.extraFields = extra;
         }
         payload.title = editTitle;
-        payload.clientId = editClientId || null;
+        payload.clientId = effectiveClientId || null;
         payload.assigneeIds = editAssigneeIds;
         payload.startDate = editStartDate || null;
         payload.dueDate = editDueDate || null;
@@ -533,8 +538,9 @@ function TaskDetailContent({ open, onClose, task, onUpdated, onTaskChanged, onAt
                 <Input label="Título" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
                 <SelectField
                   label="Cliente"
-                  value={editClientId}
+                  value={effectiveClientId}
                   onChange={setEditClientId}
+                  disabled={!!projectClientId}
                   placeholder="Sem cliente"
                   options={clients.map((c) => ({ value: c.id, label: c.name }))}
                 />
@@ -583,7 +589,11 @@ function TaskDetailContent({ open, onClose, task, onUpdated, onTaskChanged, onAt
                 options={STATUS_OPTIONS.map((s) => ({ value: s.value, label: s.label }))} />
               <SelectField label="Área" value={area} onChange={setArea} placeholder="Sem área"
                 options={areas.map((a) => ({ value: a.id, label: a.name }))} />
-              <SelectField label="Projeto" value={projectId} onChange={setProjectId} placeholder="Sem projeto"
+              <SelectField label="Projeto" value={projectId} onChange={id => {
+                setProjectId(id);
+                const client = projects.find(project => project.id === id)?.clientId;
+                if (client) setEditClientId(client);
+              }} placeholder="Sem projeto"
                 options={projects
                   .filter((p) => p.status !== "CONCLUIDO" || p.id === projectId)
                   .map((p) => ({ value: p.id, label: p.name }))} />

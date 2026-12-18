@@ -56,7 +56,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         const extra = { ...originalExtra, taskCategory: taskCategory({ ...task, extraFields: originalExtra }) };
         // Imported identities and automation/submission references belong to the original.
         for (const field of ["monday", "materialSubmission", "recurrenceSource", "relationshipFollowUp", "weeklyCheckin", "socialPublication"]) delete (extra as Record<string, unknown>)[field];
-        rows.push({ id: taskId, projectId: copy.id, clientId: task.clientId, createdById: auth.id, title: task.title, description: task.description,
+        rows.push({ id: taskId, projectId: copy.id, clientId: project.clientId || task.clientId, createdById: auth.id, title: task.title, description: task.description,
           type: task.type, priority: task.priority, area: task.area, status: "PENDING", isExtra: task.isExtra,
           startDate: shift(task.startDate), dueDate: shift(task.dueDate), publishDate: shift(task.publishDate), estimatedTime: task.estimatedTime,
           labelIds: task.labelIds, tags: task.tags, checklist: task.checklist == null ? Prisma.JsonNull : resetChecklistForClone(task.checklist) as Prisma.InputJsonValue,

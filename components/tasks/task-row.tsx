@@ -276,7 +276,7 @@ export function TaskRow({
       {/* client */}
       {showClient && isVisible("client") && (
         <div className="hidden sm:block w-40 shrink-0 text-xs text-gray-500" onClick={event => event.stopPropagation()}>
-          <InlineField label={`Cliente — ${task.title}`} type="select" value={task.clientId || ""} display={<span className="flex items-center gap-1.5">{task.client && <Avatar name={task.client.name} image={task.client.logoUrl} size={18} className="shrink-0 text-[8px] object-contain" />}<span className="min-w-0 break-words">{task.client?.name ?? "Sem cliente"}</span></span>} editable={editable}
+          <InlineField label={`Cliente — ${task.title}`} type="select" value={task.clientId || ""} display={<span className="flex items-center gap-1.5">{task.client && <Avatar name={task.client.name} image={task.client.logoUrl} size={18} className="shrink-0 text-[8px] object-contain" />}<span className="min-w-0 break-words">{task.client?.name ?? "Sem cliente"}</span></span>} editable={editable && !task.project?.clientId}
             options={[{ value: task.clientId || "", label: task.client?.name || "Sem cliente" }]}
             loadOptions={async () => [{ value: "", label: "Sem cliente" }, ...(await lookupJson("/api/clients?view=lookup")).map((client: { id: string; name: string }) => ({ value: client.id, label: client.name }))]}
             onSave={async clientId => onUpdated(await patchTask(task.id, { clientId: clientId || null }))} />

@@ -5,6 +5,7 @@ import { labelAssignment, notifyLabelAssignment } from "./label-assignment";
 import { cancelledTaskBlocksRecurrence } from "./recurring-tasks";
 import { createWeeklyCheckinTasks } from "@/lib/weekly-checkin-server";
 import { addDaysToKey } from "@/lib/dates";
+import { taskClientForProject } from "@/lib/project-client";
 
 type Config = { recurrence: Recurrence | null; leadMinutes: number | null; dueTime: string };
 // Ask PostgreSQL only for eligible work. Completed reminders are excluded in SQL,
@@ -81,8 +82,9 @@ export async function runWorkflowWorker(now = new Date()) {
       const extra = task.extraFields && typeof task.extraFields === "object" && !Array.isArray(task.extraFields) ? { ...task.extraFields, recurrenceSource: rule.id } : { recurrenceSource: rule.id };
       const automatic = await labelAssignment(tx, [], task.labelIds);
       const assigned = automatic ?? task.assignees.map(a => a.userId);
+      const inheritedClientId = await taskClientForProject(tx, task.projectId, task.clientId);
       const created = await tx.task.create({ data: {
-        title: task.title, description: task.description, type: task.type, priority: task.priority, area: task.area, projectId: task.projectId, clientId: task.clientId,
+        title: task.title, description: task.description, type: task.type, priority: task.priority, area: task.area, projectId: task.projectId, clientId: inheritedClientId,
         createdById: rule.createdById, dueDate, estimatedTime: task.estimatedTime, labelIds: task.labelIds,
         tags: task.tags, checklist: checklist as Prisma.InputJsonValue, extraFields: extra as Prisma.InputJsonValue, workflowRuleId: rule.id,
         assignees: { create: assigned.map(userId => ({ userId })) },

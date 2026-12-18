@@ -16,7 +16,7 @@ test("monthly groups keep the manual order within each month, separate years and
 
 function setup() {
   const shared = { title: "Arte", description: "Descrição", type: "carrossel", priority: "HIGH", area: "Criação", isExtra: false, estimatedTime: 1, labelIds: ["label"], tags: ["arte"], clientId: "client", startDate: date("2027-01-28"), dueDate: date("2027-01-31"), publishDate: date("2027-02-03"), status: "COMPLETED", completedAt: date("2027-01-30"), actualTime: 2, checklist: [{ id: "a", text: "Criar", checked: true }], assignees: [{ userId: "member" }], extraFields: { qtd_slides: 4, monday: { group: "Criação", sourceItemId: "old" }, recurrenceSource: "rule" } };
-  const project = { id: "original", name: "Janeiro", description: "Social media", clientId: "client", color: "#123456", dueDate: date("2027-01-31"), tasks: [{ ...shared, id: "first" }, { ...shared, id: "second", title: "Sem prazo", dueDate: null, publishDate: null, startDate: null }] };
+  const project = { id: "original", name: "Janeiro", description: "Social media", clientId: "client", color: "#123456", dueDate: date("2027-01-31"), tasks: [{ ...shared, id: "first" }, { ...shared, id: "second", clientId: null, title: "Sem prazo", dueDate: null, publishDate: null, startDate: null }] };
   const copies: any[] = [], tasks: any[] = [], members: any[] = [];
   const runs = new Map<string, string>(), settings = new Map<string, unknown>();
   let allowed = true, fail = false;
@@ -52,6 +52,7 @@ test("duplicate preserves structure and ordering, moves dates by calendar month,
   assert.equal(s.copies[0].dueDate.toISOString(), date("2027-02-28").toISOString());
   assert.equal(s.copies[0].clientId, "client");
   assert.equal(s.tasks[0].title, "Sem prazo");
+  assert.equal(s.tasks[0].clientId, "client");
   assert.equal(s.tasks[0].dueDate, null);
   assert.equal(s.tasks[1].dueDate.toISOString(), date("2027-02-28").toISOString());
   assert.equal(s.tasks[1].publishDate.toISOString(), date("2027-03-03").toISOString());

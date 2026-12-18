@@ -57,6 +57,9 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
   const [area, setArea] = useState("");
   const [projectId, setProjectId] = useState("");
   const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const selectedProject = projects.find(project => project.id === projectId);
+  const projectClientId = selectedProject ? selectedProject.clientId || "" : (projectId && projectId === initialProjectId ? initialClientId || "" : "");
+  const effectiveClientId = projectClientId || clientId;
   const [status, setStatus] = useState("PENDING");
   const [priority, setPriority] = useState("MEDIUM");
   const [startDate, setStartDate] = useState("");
@@ -110,10 +113,12 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
 
   useEffect(() => {
     if (!open) return;
-    fetch("/api/projects?summary=1")
+    const controller = new AbortController();
+    fetch("/api/projects?summary=1", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
-      .then(setProjects)
-      .catch(() => setProjects([]));
+      .then(data => { if (!controller.signal.aborted) setProjects(data); })
+      .catch(() => { if (!controller.signal.aborted) setProjects([]); });
+    return () => controller.abort();
   }, [open]);
 
   // Load template when type changes
@@ -138,7 +143,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
   function chooseProject(id: string) {
     setProjectId(id);
     const project = projects.find((p) => p.id === id);
-    if (project?.clientId && !clientId) setClientId(project.clientId);
+    if (project?.clientId) setClientId(project.clientId);
   }
 
   function addChecklistItem() {
@@ -177,7 +182,7 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
             publishDate: publishDate || null, isExtra,
             estimatedTime: estimatedTime || null,
             checklist, extraFields: category ? { ...extraFields, taskCategory: category } : Object.keys(extraFields).length > 0 ? extraFields : null,
-            tags, clientId: clientId || null, assigneeIds,
+            tags, clientId: effectiveClientId || null, assigneeIds,
             area: area || null, projectId: projectId || null,
             workflow: recurrence ? { recurrence, leadMinutes: null, dueTime: recurrence.time } : null,
           }),
@@ -268,8 +273,9 @@ export function CreateTaskModal({ open, onClose, onCreated, users, clients, init
           <Input label="Título" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Título da tarefa" />
           <SelectField
             label="Cliente"
-            value={clientId}
+            value={effectiveClientId}
             onChange={setClientId}
+            disabled={!!projectClientId}
             placeholder="Selecione..."
             options={clients.map((c) => ({ value: c.id, label: c.name }))}
           />

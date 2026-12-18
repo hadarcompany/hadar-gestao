@@ -13,9 +13,10 @@ interface SelectFieldProps {
   options: Option[];
   placeholder?: string;
   className?: string;
+  disabled?: boolean;
 }
 
-export function SelectField({ label, value, onChange, options, placeholder, className }: SelectFieldProps) {
+export function SelectField({ label, value, onChange, options, placeholder, className, disabled }: SelectFieldProps) {
   const fieldId = useId();
   return (
     <div className="space-y-1.5">
@@ -27,11 +28,12 @@ export function SelectField({ label, value, onChange, options, placeholder, clas
       <select
         id={fieldId}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
           "w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-lg text-sm text-gray-900",
           "focus:outline-none focus:border-accent-dark/50 focus:ring-1 focus:ring-accent-dark/20 transition-colors",
-          "appearance-none cursor-pointer",
+          "appearance-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-75",
           !value && "text-gray-400",
           className
         )}

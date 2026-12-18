@@ -9,6 +9,7 @@ import { TASK_CATEGORIES } from "@/lib/task-category";
 import { areaForType } from "@/lib/areas";
 import { TASK_UPDATE_FIELDS, pickWritableFields } from "@/lib/security-input";
 import { labelAssignment, labelIdsInput, notifyLabelAssignment } from "@/lib/workflows/label-assignment";
+import { taskClientForProject } from "@/lib/project-client";
 
 export async function GET(_req: NextRequest, { params: routeParams }: { params: Promise<{ id: string }> }) {
   const params = await routeParams;
@@ -56,8 +57,12 @@ export async function PATCH(req: NextRequest, { params: routeParams }: { params:
   if (assigneeIds !== undefined && (!Array.isArray(assigneeIds) || assigneeIds.some((id: unknown) => typeof id !== "string" || !id))) return NextResponse.json({ error: "Responsáveis inválidos." }, { status: 400 });
   const { task, before } = await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"task-edit:" + params.id}))`;
-    const before = await tx.task.findUniqueOrThrow({ where: { id: params.id }, select: { status: true, description: true, extraFields: true, labelIds: true, assignees: { select: { userId: true } } } });
+    const before = await tx.task.findUniqueOrThrow({ where: { id: params.id }, select: { status: true, description: true, extraFields: true, labelIds: true, projectId: true, clientId: true, assignees: { select: { userId: true } } } });
     const updateData: Record<string, unknown> = { ...data };
+    const nextProjectId = data.projectId === undefined ? before.projectId : data.projectId;
+    if (nextProjectId && (data.projectId !== undefined || data.clientId !== undefined || !before.clientId)) {
+      updateData.clientId = await taskClientForProject(tx, nextProjectId, data.clientId === undefined ? before.clientId : data.clientId);
+    }
     if (taskCategory !== undefined) {
       const extra = { ...((data.extraFields ?? before.extraFields ?? {}) as Record<string, unknown>) };
       if (taskCategory) extra.taskCategory = taskCategory; else delete extra.taskCategory;

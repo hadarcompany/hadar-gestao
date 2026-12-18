@@ -17,7 +17,7 @@ const taskSelect = Prisma.sql`
  t."descriptionUpdatedById", t."descriptionUpdatedAt", t."workflowRuleId",
  CASE WHEN tc.id IS NULL THEN NULL ELSE jsonb_build_object('id',tc.id,'name',tc.name,
    'logoUrl',CASE WHEN tc."logoUrl" IS NOT NULL THEN '/api/clients/'||tc.id||'/logo?v='||floor(extract(epoch FROM tc."updatedAt")*1000)::bigint::text ELSE NULL END) END AS client,
- CASE WHEN tp.id IS NULL THEN NULL ELSE jsonb_build_object('id',tp.id,'name',tp.name) END AS project,
+ CASE WHEN tp.id IS NULL THEN NULL ELSE jsonb_build_object('id',tp.id,'name',tp.name,'clientId',tp."clientId") END AS project,
  jsonb_build_object('id',cr.id,'name',cr.name) AS "createdBy",
  jsonb_build_object('updates',(SELECT count(*) FROM task_updates u WHERE u."taskId"=t.id),
    'attachments',(SELECT count(*) FROM task_attachments a WHERE a."taskId"=t.id)) AS "_count",

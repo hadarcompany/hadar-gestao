@@ -10,6 +10,7 @@ import { TASK_FIELDS, pickWritableFields } from "@/lib/security-input";
 import { labelAssignment, labelIdsInput, notifyLabelAssignment } from "@/lib/workflows/label-assignment";
 import { newTaskWorkflow, createTaskWorkflow } from "@/lib/workflows/new-task-workflow";
 import { loadCompactTasks } from "@/lib/fast-task-reads";
+import { taskClientForProject } from "@/lib/project-client";
 
 export async function GET(req: NextRequest) {
   const auth = await getServerAuth();
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
   catch (error) { return NextResponse.json({ error: (error as Error).message }, { status: 400 }); }
   if (assigneeIds !== undefined && (!Array.isArray(assigneeIds) || assigneeIds.some((id: unknown) => typeof id !== "string" || !id))) return NextResponse.json({ error: "Responsáveis inválidos." }, { status: 400 });
   const task = await prisma.$transaction(async tx => {
+    const inheritedClientId = await taskClientForProject(tx, projectId, clientId);
     const automatic = await labelAssignment(tx, [], labels);
     const assigned = automatic ?? [...new Set<string>(assigneeIds || [])];
     const task = await tx.task.create({
@@ -98,7 +100,7 @@ export async function POST(req: NextRequest) {
       tags: tags || [],
       labelIds: labels,
       completedAt: status === "COMPLETED" ? new Date() : null,
-      clientId: clientId || null,
+      clientId: inheritedClientId,
       createdById: auth.id,
       descriptionUpdatedById: description ? auth.id : null,
       descriptionUpdatedAt: description ? new Date() : null,
