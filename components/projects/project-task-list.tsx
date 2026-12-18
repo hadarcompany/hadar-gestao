@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { GripVertical, ArrowUp, ArrowDown } from "lucide-react";
+import { GripVertical, ArrowUp, ArrowDown, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { canEdit } from "@/lib/permissions";
 import { moveProjectTask, orderProjectTasks } from "@/lib/project-task-order";
+import { groupProjectMonths, projectMonth, projectMonthLabel } from "@/lib/project-months";
 import { DEFAULT_TASK_COLUMNS, type TaskColumnKey } from "@/lib/task-columns";
 import type { TaskData, UserSummary } from "@/lib/types";
 import { TaskRow } from "@/components/tasks/task-row";
@@ -18,14 +19,17 @@ interface Gesture {
   handle: HTMLButtonElement;
 }
 
-export function ProjectTaskList({ projectId, tasks, version = 0, users, showClient = true, onUpdated, onCloned, onOpenDetail, onReordered, onReload }: {
+export function ProjectTaskList({ projectId, tasks, version = 0, users, showClient = true, monthly = false, onAddTask, onUpdated, onCloned, onOpenDetail, onReordered, onReload }: {
   projectId: string; tasks: TaskData[]; version?: number; users: UserSummary[]; showClient?: boolean;
+  monthly?: boolean; onAddTask?: (month: string) => void;
   onUpdated: (task: TaskData) => void; onCloned?: (task: TaskData) => void; onOpenDetail: (task: TaskData) => void;
   onReordered: (ids: string[], version: number) => void; onReload: () => void;
 }) {
   const { user } = useAuth();
   const editable = !!user && canEdit(user, "tarefas");
   const [columns, setColumns] = useState<TaskColumnKey[]>(DEFAULT_TASK_COLUMNS);
+  const [byMonth, setByMonth] = useState(monthly);
+  const [collapsedMonths, setCollapsedMonths] = useState<Record<string, boolean>>({});
   const [optimistic, setOptimistic] = useState<string[] | null>(null), [saving, setSaving] = useState(false);
   const [error, setError] = useState(""), [message, setMessage] = useState("");
   const [drag, setDrag] = useState<{ id: string; target: string | null; after: boolean } | null>(null);
@@ -33,6 +37,14 @@ export function ProjectTaskList({ projectId, tasks, version = 0, users, showClie
   const gesture = useRef<Gesture | null>(null), lock = useRef(false), ignoreClick = useRef(false);
   const focusAfterSave = useRef<string | null>(null);
   const rendered = optimistic ? orderProjectTasks(tasks, { taskIds: optimistic }) : tasks;
+  const groups = byMonth ? groupProjectMonths(rendered, task => task.dueDate) : [["", rendered] as const];
+
+  function sameMonth(first: string, second: string) {
+    if (!byMonth) return true;
+    const source = tasks.find(task => task.id === first);
+    const target = tasks.find(task => task.id === second);
+    return !!source && !!target && projectMonth(source.dueDate) === projectMonth(target.dueDate);
+  }
   useLayoutEffect(() => {
     if (saving || !focusAfterSave.current) return;
     const id = focusAfterSave.current; focusAfterSave.current = null;
@@ -48,7 +60,7 @@ export function ProjectTaskList({ projectId, tasks, version = 0, users, showClie
     const current = gesture.current, list = container.current;
     if (!current?.active || !list) return;
     const element = document.elementFromPoint(current.x, current.y)?.closest("[data-order-task]") as HTMLElement | null;
-    current.target = element && list.contains(element) ? element.dataset.orderTask || null : null;
+    current.target = element && list.contains(element) && sameMonth(current.id, element.dataset.orderTask || "") ? element.dataset.orderTask || null : null;
     current.after = !!element && current.y > element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2;
     setDrag(previous => previous?.id === current.id && previous.target === current.target && previous.after === current.after ? previous : { id: current.id, target: current.target, after: current.after });
   }
@@ -127,22 +139,38 @@ export function ProjectTaskList({ projectId, tasks, version = 0, users, showClie
     cancel();
   }
   function interrupted(event: PointerEvent<HTMLButtonElement>) { if (gesture.current?.pointerId === event.pointerId) cancel(); }
-  function shift(id: string, offset: number) { const ids = tasks.map(task => task.id); void persist(moveProjectTask(ids, id, ids.indexOf(id) + offset), id); }
+  function shift(id: string, offset: number) {
+    const ids = tasks.map(task => task.id);
+    const group = ids.filter(candidate => sameMonth(id, candidate));
+    const target = group[group.indexOf(id) + offset];
+    if (!target) return;
+    const index = ids.filter(candidate => candidate !== id).indexOf(target) + (offset > 0 ? 1 : 0);
+    void persist(moveProjectTask(ids, id, index), id);
+  }
 
   return <div>
     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-gray-600">
-      <p>{editable ? <>Arraste pela alça ou toque nela para mover.<span className="hidden sm:inline"> No teclado, use Alt + ↑ ou ↓.</span><span className="block sm:hidden">Deslize horizontalmente para ver as colunas.</span></> : "Tarefas na ordem definida para este projeto."}</p>
+      <p>{editable ? <>Arraste pela alça {byMonth ? "dentro do mês" : "para reorganizar"}.<span className="hidden sm:inline"> No teclado, use Alt + ↑ ou ↓.</span><span className="block sm:hidden">Deslize horizontalmente para ver as colunas.</span></> : "Tarefas na ordem definida para este projeto."}</p>
+      {monthly && <button type="button" aria-pressed={byMonth} disabled={saving || !!drag} onClick={() => setByMonth(current => !current)} className="rounded border border-gray-200 px-2 py-1 text-xs hover:bg-gray-50 disabled:opacity-50">{byMonth ? "Ver ordem manual" : "Agrupar tarefas por mês"}</button>}
       <p role="status" aria-live="polite">{saving ? "Salvando ordem…" : drag ? "Arraste até a posição desejada. Esc cancela." : message}</p>
     </div>
     {error && <div role="alert" className="flex flex-wrap items-center gap-2 px-3 pb-2 text-sm text-red-700"><p>{error}</p><button type="button" className="rounded underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-accent" onClick={onReload}>Atualizar tarefas</button></div>}
     <div ref={container} role="region" aria-label="Tarefas do projeto" tabIndex={0} className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
       <TaskListHeader showClient={showClient} visibleColumns={columns} onVisibleColumnsChange={setColumns} reorderable={editable} />
-      {rendered.map((task, index) => <div key={task.id} data-order-task={task.id} className={`relative ${drag?.id === task.id ? "opacity-50" : ""}`}>
+      {groups.map(([month, items]) => <div key={month || "undated"}>
+        {byMonth && <div className="flex items-center justify-between gap-3 border-b border-gray-100 bg-gray-50 px-3 py-2 text-xs">
+          <button type="button" aria-expanded={!collapsedMonths[month]} onClick={() => setCollapsedMonths(current => ({ ...current, [month]: !current[month] }))} className="inline-flex items-center gap-2 font-semibold text-gray-800">
+            {collapsedMonths[month] ? <ChevronRight size={15} /> : <ChevronDown size={15} />}{projectMonthLabel(month)} <span className="font-normal text-gray-500">{items.length} {items.length === 1 ? "tarefa" : "tarefas"}</span>
+          </button>
+          {editable && onAddTask && <button type="button" onClick={() => onAddTask(month)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline" aria-label={`Adicionar tarefa em ${projectMonthLabel(month)}`}><Plus size={14} /> Adicionar tarefa</button>}
+        </div>}
+        {(!byMonth || !collapsedMonths[month]) && items.map((task, index) => <div key={task.id} data-order-task={task.id} className={`relative ${drag?.id === task.id ? "opacity-50" : ""}`}>
         {drag?.target === task.id && drag.id !== task.id && <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-accent ${drag.after ? "bottom-0" : "top-0"}`} />}
         <TaskRow task={task} users={users} showClient={showClient} visibleColumns={columns} onUpdated={onUpdated} onCloned={onCloned} onOpenDetail={onOpenDetail}
-          orderHandle={editable ? <OrderHandle id={task.id} title={task.title} disabled={saving} first={index === 0} last={index === tasks.length - 1}
+          orderHandle={editable ? <OrderHandle id={task.id} title={task.title} disabled={saving} first={index === 0} last={index === items.length - 1}
             onPointerDown={event => begin(event, task.id)} onPointerMove={move} onPointerUp={finish} onPointerCancel={interrupted}
             onShift={offset => shift(task.id, offset)} ignoreClick={ignoreClick} /> : undefined} />
+        </div>)}
       </div>)}
     </div>
     {drag && createPortal(<div ref={ghost} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-[150] w-64 max-w-[calc(100vw-16px)] break-words rounded-lg border border-gray-200 bg-white p-3 text-sm font-medium shadow-lg">{tasks.find(task => task.id === drag.id)?.title}</div>, document.body)}

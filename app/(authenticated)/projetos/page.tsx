@@ -18,12 +18,13 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ClientIdentity } from "@/components/clients/client-identity";
 import { ProjectTaskList } from "@/components/projects/project-task-list";
 import { orderProjectTasks } from "@/lib/project-task-order";
+import { groupProjectMonths, projectMonth, projectMonthLabel } from "@/lib/project-months";
 import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
 import { CreateTaskModal } from "@/components/tasks/create-task-modal";
 import { PROJECT_STATUSES, PROJECT_COLORS, projectTaskProgress, projectStatusInfo, type ProjectData } from "@/lib/projects";
 import { formatDayMonthBR } from "@/lib/dates";
 import { type TaskData } from "@/lib/types";
-import { Plus, Loader2, ChevronDown, ChevronRight, Pencil, Trash2, FolderKanban, Calendar } from "lucide-react";
+import { Plus, Loader2, ChevronDown, ChevronRight, Pencil, Trash2, FolderKanban, Calendar, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ProjectForm {
@@ -48,6 +49,8 @@ export default function ProjetosPage() {
   const [loading, setLoading] = useState(true);
   const [includeOnboarding, setIncludeOnboarding] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [groupByMonth, setGroupByMonth] = useState(true);
+  const [collapsedMonths, setCollapsedMonths] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<ProjectData | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<ProjectForm>(EMPTY_FORM);
@@ -55,6 +58,11 @@ export default function ProjetosPage() {
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ProjectData | null>(null);
   const [newTaskFor, setNewTaskFor] = useState<ProjectData | null>(null);
+  const [newTaskMonth, setNewTaskMonth] = useState("");
+  const [duplicate, setDuplicate] = useState<{ project: ProjectData; name: string; month: string; requestId: string } | null>(null);
+  const [duplicateSaving, setDuplicateSaving] = useState(false);
+  const [duplicateError, setDuplicateError] = useState("");
+  const duplicateLock = useRef(false);
   const [selectedTask, setSelectedTask] = useState<TaskData | null>(null);
   const [taskErrors, setTaskErrors] = useState<Record<string, string>>({});
   const [taskLoading, setTaskLoading] = useState<Record<string, boolean>>({});
@@ -120,12 +128,45 @@ export default function ProjetosPage() {
   }), [projects]);
 
   const openCount = projects.filter((p) => p.status !== "CONCLUIDO").length;
+  const projectGroups = useMemo(() => groupByMonth ? groupProjectMonths(sorted, project => project.dueDate) : [["", sorted] as const], [sorted, groupByMonth]);
 
   function openCreate() {
     setEditing(null);
     setForm(EMPTY_FORM);
     setError(null);
     setShowForm(true);
+  }
+
+  function openNewTask(project: ProjectData, month = "") {
+    setNewTaskMonth(month);
+    setNewTaskFor(project);
+  }
+
+  function openDuplicate(project: ProjectData) {
+    setDuplicate({ project, name: `${project.name.slice(0, 192)} (cópia)`, month: projectMonth(project.dueDate), requestId: crypto.randomUUID() });
+    setDuplicateError("");
+  }
+
+  async function duplicateProject(event: React.FormEvent) {
+    event.preventDefault();
+    if (!duplicate || duplicateLock.current) return;
+    duplicateLock.current = true;
+    setDuplicateSaving(true);
+    setDuplicateError("");
+    try {
+      const saved: ProjectData = await apiJson(`/api/projects/${encodeURIComponent(duplicate.project.id)}/duplicate`, "POST", {
+        name: duplicate.name, month: duplicate.month, requestId: duplicate.requestId,
+      });
+      setProjects(previous => [saved, ...previous.filter(project => project.id !== saved.id)]);
+      setCollapsedMonths(previous => ({ ...previous, [projectMonth(saved.dueDate)]: false }));
+      setExpanded(previous => ({ ...previous, [saved.id]: true }));
+      setDuplicate(null);
+    } catch (failure) {
+      setDuplicateError((failure as Error).message);
+    } finally {
+      duplicateLock.current = false;
+      setDuplicateSaving(false);
+    }
   }
 
   function openEdit(p: ProjectData) {
@@ -156,6 +197,7 @@ export default function ProjetosPage() {
       const saved: ProjectData = await res.json();
       setProjects((prev) => (editing ? prev.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...prev]));
       if (!editing) setExpanded((e) => ({ ...e, [saved.id]: true }));
+      setCollapsedMonths(previous => ({ ...previous, [projectMonth(saved.dueDate)]: false }));
       setShowForm(false);
     } catch (e) {
       setError((e as Error).message);
@@ -209,6 +251,7 @@ export default function ProjetosPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <TemplateManager projects={projects} clients={clients} onCreated={fetchProjects} />
+          <button type="button" aria-pressed={groupByMonth} onClick={() => setGroupByMonth(current => !current)} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium", groupByMonth ? "border-accent/30 bg-accent/10 text-accent-dark" : "border-gray-200 bg-white text-gray-600")}><Calendar size={14} /> {groupByMonth ? "Projetos por mês" : "Todos os projetos"}</button>
           <label className="flex items-center gap-1.5 text-xs text-gray-500 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -241,7 +284,14 @@ export default function ProjetosPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {sorted.map((p) => {
+          {projectGroups.map(([month, monthProjects]) => <section key={month || "undated"} className="space-y-3">
+            {groupByMonth && <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+              <button type="button" aria-expanded={!collapsedMonths[month]} aria-label={`Projetos de ${projectMonthLabel(month)}`} onClick={() => setCollapsedMonths(current => ({ ...current, [month]: !current[month] }))} className="flex items-center gap-2 text-sm font-semibold text-accent-dark">
+                {collapsedMonths[month] ? <ChevronRight size={16} /> : <ChevronDown size={16} />}{month ? projectMonthLabel(month) : "Sem prazo"}<span className="text-xs font-normal text-gray-500">{monthProjects.length} {monthProjects.length === 1 ? "projeto" : "projetos"}</span>
+              </button>
+              {editable && <button type="button" onClick={() => { openCreate(); setForm(previous => ({ ...previous, dueDate: month ? `${month}-01` : "" })); }} className="flex items-center gap-1 text-xs font-medium text-accent hover:underline"><Plus size={14} /> Novo projeto</button>}
+            </div>}
+          {(!groupByMonth || !collapsedMonths[month]) && monthProjects.map((p) => {
             const open = !!expanded[p.id];
             const { done, total, pct } = projectTaskProgress(p);
             const color = p.color ?? PROJECT_COLORS[0];
@@ -277,9 +327,10 @@ export default function ProjetosPage() {
                     {PROJECT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                   </select>
 
-                  <button onClick={() => setNewTaskFor(p)} title="Adicionar tarefa" className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-accent-dark transition-colors shrink-0">
+                  <button onClick={() => openNewTask(p)} title="Adicionar tarefa" className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-accent-dark transition-colors shrink-0">
                     <Plus size={15} />
                   </button>
+                  {!!user && canEdit(user, "tarefas") && <button type="button" onClick={() => openDuplicate(p)} title="Duplicar projeto" aria-label={`Duplicar projeto ${p.name}`} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-accent-dark transition-colors shrink-0"><Copy size={15} /></button>}
                   <button onClick={() => openEdit(p)} title="Editar projeto" className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-accent-dark transition-colors shrink-0">
                     <Pencil size={14} />
                   </button>
@@ -292,10 +343,10 @@ export default function ProjetosPage() {
                     </div> : p.tasks.length === 0 ? (
                       <div className="flex items-center justify-between px-4 py-4 text-xs text-gray-400">
                         Nenhuma tarefa neste projeto ainda.
-                        <button onClick={() => setNewTaskFor(p)} className="font-medium text-accent hover:text-accent-dark">Adicionar tarefa</button>
+                        <button onClick={() => openNewTask(p)} className="font-medium text-accent hover:text-accent-dark">Adicionar tarefa</button>
                       </div>
                     ) : (
-                      <ProjectTaskList projectId={p.id} tasks={p.tasks} version={p.taskOrderVersion} users={users} showClient={!p.client}
+                      <ProjectTaskList projectId={p.id} tasks={p.tasks} version={p.taskOrderVersion} users={users} showClient={!p.client} monthly onAddTask={month => openNewTask(p, month)}
                         onUpdated={updateTask} onCloned={addClone} onOpenDetail={setSelectedTask} onReload={fetchProjects}
                         onReordered={(ids, version) => updateOrder(p.id, ids, version)} />
                     )}
@@ -304,6 +355,7 @@ export default function ProjetosPage() {
               </div>
             );
           })}
+          </section>)}
         </div>
       )}
 
@@ -378,6 +430,23 @@ export default function ProjetosPage() {
         title="Excluir projeto"
         message={`Excluir o projeto "${confirmDelete?.name}"? As tarefas continuam existindo, apenas sem projeto.`}
       />
+      <Modal open={!!duplicate} onClose={() => { if (!duplicateLock.current) setDuplicate(null); }} title="Duplicar projeto" size="md">
+        {duplicate && <form onSubmit={duplicateProject} className="space-y-4">
+          <p className="text-sm text-gray-700">Projeto de origem: <strong>{duplicate.project.name}</strong></p>
+          <label className="block space-y-1 text-sm font-medium text-gray-700">Nome da cópia
+            <Input value={duplicate.name} maxLength={200} required disabled={duplicateSaving} onChange={event => setDuplicate(previous => previous && ({ ...previous, name: event.target.value }))} />
+          </label>
+          <label className="block space-y-1 text-sm font-medium text-gray-700">Mês de destino (opcional)
+            <Input type="month" value={duplicate.month} min="1900-01" max="9998-12" disabled={duplicateSaving} onChange={event => setDuplicate(previous => previous && ({ ...previous, month: event.target.value }))} />
+          </label>
+          <p className="text-xs leading-relaxed text-gray-600">Escolha outro mês para deslocar os prazos e as datas de publicação. A cópia inclui as tarefas, os responsáveis, as etiquetas e a ordem. As tarefas começam em A Fazer, com os checklists desmarcados.{!duplicate.project.dueDate && " Se escolher um mês, o prazo do novo projeto será o último dia desse mês."}</p>
+          {duplicateError && <p role="alert" className="text-sm text-red-700">{duplicateError}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" disabled={duplicateSaving} onClick={() => setDuplicate(null)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-700 disabled:opacity-50">Cancelar</button>
+            <button type="submit" disabled={duplicateSaving || !duplicate.name.trim()} className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{duplicateSaving ? <Loader2 className="animate-spin" size={15} /> : <Copy size={15} />}{duplicateSaving ? "Duplicando…" : "Duplicar projeto"}</button>
+          </div>
+        </form>}
+      </Modal>
 
       <CreateTaskModal
         open={!!newTaskFor}
@@ -387,6 +456,7 @@ export default function ProjetosPage() {
         clients={clients}
         initialClientId={newTaskFor?.clientId ?? undefined}
         initialProjectId={newTaskFor?.id}
+        initialDueDate={newTaskMonth ? `${newTaskMonth}-01` : undefined}
       />
 
       <TaskDetailModal
