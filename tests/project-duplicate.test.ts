@@ -14,19 +14,24 @@ test("monthly groups keep the manual order within each month, separate years and
   assert.throws(() => projectMonthOffset("2026-13", "2027-02"));
 });
 
-function setup() {
+function setup(withRecurrence = false) {
   const shared = { title: "Arte", description: "Descrição", type: "carrossel", priority: "HIGH", area: "Criação", isExtra: false, estimatedTime: 1, labelIds: ["label"], tags: ["arte"], clientId: "client", startDate: date("2027-01-28"), dueDate: date("2027-01-31"), publishDate: date("2027-02-03"), status: "COMPLETED", completedAt: date("2027-01-30"), actualTime: 2, checklist: [{ id: "a", text: "Criar", checked: true }], assignees: [{ userId: "member" }], extraFields: { qtd_slides: 4, monday: { group: "Criação", sourceItemId: "old" }, recurrenceSource: "rule" } };
   const project = { id: "original", name: "Janeiro", description: "Social media", clientId: "client", color: "#123456", dueDate: date("2027-01-31"), tasks: [{ ...shared, id: "first" }, { ...shared, id: "second", clientId: null, title: "Sem prazo", dueDate: null, publishDate: null, startDate: null }] };
   const copies: any[] = [], tasks: any[] = [], members: any[] = [];
   const runs = new Map<string, string>(), settings = new Map<string, unknown>();
+  const recurring: any[] = [];
   let allowed = true, fail = false;
   const db = {
     $executeRaw: async () => {},
     project: { findUniqueOrThrow: async () => project, create: async ({ data }: any) => { const copy = { ...data, id: "new" }; copies.push(copy); return copy; } },
-    task: { createMany: async ({ data }: any) => { tasks.push(...data); } },
+    task: { createMany: async ({ data }: any) => { tasks.push(...data); }, updateMany: async ({ where, data }: any) => { for (const task of tasks) if (where.id.in.includes(task.id)) Object.assign(task, data); } },
     taskAssignee: { createMany: async ({ data }: any) => { if (fail) throw Error("Falha"); members.push(...data); } },
     workflowSetting: { findUnique: async () => ({ value: { taskIds: ["second", "first"], version: 2 } }), create: async ({ data }: any) => { settings.set(data.key, data.value); } },
     workflowRun: { findUnique: async ({ where }: any) => runs.has(where.key) ? { resultId: runs.get(where.key) } : null, create: async ({ data }: any) => { runs.set(data.key, data.resultId); } },
+    workflowTaskRule: {
+      findMany: async () => withRecurrence ? [{ id: "original-rule", seedTaskId: "first", latestTaskId: "first", enabled: true, config: { recurrence: { mode: "monthly", days: [31], intervalDays: 7, time: "09:00", endDate: "2027-03-31" }, leadMinutes: null, dueTime: "09:00" } }] : [],
+      create: async ({ data }: any) => { recurring.push(data); return { id: "new-rule" }; },
+    },
   };
   const prisma = { $transaction: async (fn: any) => {
     try { return await fn(db); } catch (error) { copies.length = tasks.length = members.length = 0; runs.clear(); settings.clear(); throw error; }
@@ -43,8 +48,23 @@ function setup() {
     "@/lib/fast-task-reads": { loadCompactProjects: async () => copies },
   });
   const post = (overrides: any = {}) => route.POST(new Request("https://test.invalid/api/projects/original/duplicate", { method: "POST", body: JSON.stringify({ name: "Fevereiro", month: "2027-02", requestId: "3dc03d03-b60e-4aa7-8bcc-59b7dd994abb", ...overrides }) }), { params: Promise.resolve({ id: "original" }) });
-  return { post, copies, tasks, members, runs, settings, project, deny: () => { allowed = false; }, fail: () => { fail = true; } };
+  return { post, copies, tasks, members, runs, settings, project, recurring, deny: () => { allowed = false; }, fail: () => { fail = true; } };
 }
+
+test("duplicating a project recreates its recurrence as an independent rule and shifts its end date", async () => {
+  const s = setup(true);
+  assert.equal((await s.post()).status, 201);
+  assert.equal(s.recurring.length, 1);
+  assert.equal(s.recurring[0].seedTaskId, s.tasks[1].id);
+  assert.equal(s.recurring[0].latestTaskId, s.tasks[1].id);
+  assert.equal(s.recurring[0].enabled, true);
+  assert.equal(s.recurring[0].config.recurrence.endDate, "2027-04-30");
+  assert.equal((await s.post()).status, 201);
+  assert.equal(s.recurring.length, 1);
+  const without = setup(true);
+  assert.equal((await without.post({ copyRecurrences: false })).status, 201);
+  assert.equal(without.recurring.length, 0);
+});
 
 test("duplicate preserves structure and ordering, moves dates by calendar month, and resets task completion", async () => {
   const s = setup();

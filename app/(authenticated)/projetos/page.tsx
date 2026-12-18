@@ -57,9 +57,13 @@ export default function ProjetosPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ProjectData | null>(null);
+  const [deleteTasks, setDeleteTasks] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const deleteLock = useRef(false);
   const [newTaskFor, setNewTaskFor] = useState<ProjectData | null>(null);
   const [newTaskMonth, setNewTaskMonth] = useState("");
-  const [duplicate, setDuplicate] = useState<{ project: ProjectData; name: string; month: string; requestId: string } | null>(null);
+  const [duplicate, setDuplicate] = useState<{ project: ProjectData; name: string; month: string; requestId: string; copyRecurrences: boolean } | null>(null);
   const [duplicateSaving, setDuplicateSaving] = useState(false);
   const [duplicateError, setDuplicateError] = useState("");
   const duplicateLock = useRef(false);
@@ -143,7 +147,7 @@ export default function ProjetosPage() {
   }
 
   function openDuplicate(project: ProjectData) {
-    setDuplicate({ project, name: `${project.name.slice(0, 192)} (cópia)`, month: projectMonth(project.dueDate), requestId: crypto.randomUUID() });
+    setDuplicate({ project, name: `${project.name.slice(0, 192)} (cópia)`, month: projectMonth(project.dueDate), requestId: crypto.randomUUID(), copyRecurrences: true });
     setDuplicateError("");
   }
 
@@ -155,7 +159,7 @@ export default function ProjetosPage() {
     setDuplicateError("");
     try {
       const saved: ProjectData = await apiJson(`/api/projects/${encodeURIComponent(duplicate.project.id)}/duplicate`, "POST", {
-        name: duplicate.name, month: duplicate.month, requestId: duplicate.requestId,
+        name: duplicate.name, month: duplicate.month, requestId: duplicate.requestId, copyRecurrences: duplicate.copyRecurrences,
       });
       setProjects(previous => [saved, ...previous.filter(project => project.id !== saved.id)]);
       setCollapsedMonths(previous => ({ ...previous, [projectMonth(saved.dueDate)]: false }));
@@ -222,11 +226,20 @@ export default function ProjetosPage() {
   }
 
   async function remove(p: ProjectData) {
-    setConfirmDelete(null);
-    setShowForm(false);
-    setProjects((prev) => prev.filter((x) => x.id !== p.id));
-    const res = await fetch(`/api/projects/${p.id}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) fetchProjects();
+    if (deleteLock.current) return;
+    deleteLock.current = true;
+    setDeleting(true); setDeleteError("");
+    try {
+      await apiJson(`/api/projects/${encodeURIComponent(p.id)}${deleteTasks ? "?deleteTasks=1" : ""}`, "DELETE");
+      setProjects(previous => previous.filter(project => project.id !== p.id));
+      setConfirmDelete(null);
+      setShowForm(false);
+    } catch (failure) {
+      setDeleteError((failure as Error).message);
+    } finally {
+      setDeleting(false);
+      deleteLock.current = false;
+    }
   }
 
   function updateTask(updated: TaskData) {
@@ -401,7 +414,7 @@ export default function ProjetosPage() {
           <div className="flex items-center justify-between gap-2 pt-1">
             {editing && user?.role === "ADMIN" ? (
               <button
-                onClick={() => setConfirmDelete(editing)}
+                onClick={() => { setDeleteTasks(false); setDeleteError(""); setConfirmDelete(editing); }}
                 className="flex items-center gap-1.5 px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-lg transition-colors"
               >
                 <Trash2 size={13} /> Excluir
@@ -428,13 +441,25 @@ export default function ProjetosPage() {
         onCancel={() => setConfirmDelete(null)}
         onConfirm={() => confirmDelete && remove(confirmDelete)}
         title="Excluir projeto"
-        message={`Excluir o projeto "${confirmDelete?.name}"? As tarefas continuam existindo, apenas sem projeto.`}
-      />
+        message={deleteTasks ? `Excluir "${confirmDelete?.name}" e todas as tarefas vinculadas?` : `Excluir "${confirmDelete?.name}" e manter as tarefas individuais?`}
+        confirmLabel={deleting ? "Excluindo…" : deleteTasks ? "Excluir tudo" : "Excluir projeto"}
+        busy={deleting}
+      >
+        <label className="mt-4 flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-left text-sm text-gray-800">
+          <input type="checkbox" checked={deleteTasks} disabled={deleting} onChange={event => setDeleteTasks(event.target.checked)} className="mt-0.5 accent-accent" />
+          <span>Excluir também as tarefas deste projeto<span className="mt-1 block text-xs text-gray-600">Inclui checklists, comentários e anexos vinculados às tarefas.</span></span>
+        </label>
+        {deleteError && <p role="alert" className="mt-3 text-xs text-red-700">{deleteError}</p>}
+      </ConfirmDialog>
       <Modal open={!!duplicate} onClose={() => { if (!duplicateLock.current) setDuplicate(null); }} title="Duplicar projeto" size="md">
         {duplicate && <form onSubmit={duplicateProject} className="space-y-4">
           <p className="text-sm text-gray-700">Projeto de origem: <strong>{duplicate.project.name}</strong></p>
           <label className="block space-y-1 text-sm font-medium text-gray-700">Nome da cópia
             <Input value={duplicate.name} maxLength={200} required disabled={duplicateSaving} onChange={event => setDuplicate(previous => previous && ({ ...previous, name: event.target.value }))} />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-gray-800">
+            <input type="checkbox" checked={duplicate.copyRecurrences} disabled={duplicateSaving} onChange={event => setDuplicate(previous => previous && ({ ...previous, copyRecurrences: event.target.checked }))} className="accent-accent" />
+            Copiar recorrências para as novas tarefas
           </label>
           <label className="block space-y-1 text-sm font-medium text-gray-700">Mês de destino (opcional)
             <Input type="month" value={duplicate.month} min="1900-01" max="9998-12" disabled={duplicateSaving} onChange={event => setDuplicate(previous => previous && ({ ...previous, month: event.target.value }))} />

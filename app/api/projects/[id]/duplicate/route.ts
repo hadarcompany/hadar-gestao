@@ -10,6 +10,7 @@ import { dateKeyToUTCDate } from "@/lib/dates";
 import { resetChecklistForClone } from "@/lib/task-transfer";
 import { taskCategory } from "@/lib/task-category";
 import { loadCompactProjects } from "@/lib/fast-task-reads";
+import { createProjectTaskRules, projectTaskRules } from "@/lib/project-recurrence";
 
 export const maxDuration = 60;
 
@@ -36,6 +37,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       const project = await tx.project.findUniqueOrThrow({ where: { id }, include: { tasks: { include: { assignees: { select: { userId: true } } }, orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }, { id: "asc" }] } } });
       const setting = await tx.workflowSetting.findUnique({ where: { key: projectTaskOrderKey(id) } });
       const tasks = orderProjectTasks(project.tasks, setting?.value);
+      const rules = body.copyRecurrences === false ? new Map() : await projectTaskRules(tx, tasks);
       const datedMonths = tasks.flatMap(task => [projectMonth(task.dueDate), projectMonth(task.publishDate), projectMonth(task.startDate)]).filter(Boolean).sort();
       const sourceMonth = projectMonth(project.dueDate) || datedMonths[0];
       const offset = month && sourceMonth ? projectMonthOffset(sourceMonth, month) : 0;
@@ -50,22 +52,26 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       const copy = await tx.project.create({ data: { name, description: project.description, clientId: project.clientId, color: project.color, dueDate, kind: "GERAL", status: "EM_ANDAMENTO", createdById: auth.id }, select: { id: true } });
       const rows: Prisma.TaskCreateManyInput[] = [];
       const assignees: Prisma.TaskAssigneeCreateManyInput[] = [];
+      const copiedRules: Parameters<typeof createProjectTaskRules>[1] = [];
       for (const task of tasks) {
         const taskId = randomUUID();
         const originalExtra = task.extraFields && typeof task.extraFields === "object" && !Array.isArray(task.extraFields) ? task.extraFields : {};
         const extra = { ...originalExtra, taskCategory: taskCategory({ ...task, extraFields: originalExtra }) };
         // Imported identities and automation/submission references belong to the original.
         for (const field of ["monday", "materialSubmission", "recurrenceSource", "relationshipFollowUp", "weeklyCheckin", "socialPublication"]) delete (extra as Record<string, unknown>)[field];
+        const due = shift(task.dueDate);
         rows.push({ id: taskId, projectId: copy.id, clientId: project.clientId || task.clientId, createdById: auth.id, title: task.title, description: task.description,
           type: task.type, priority: task.priority, area: task.area, status: "PENDING", isExtra: task.isExtra,
-          startDate: shift(task.startDate), dueDate: shift(task.dueDate), publishDate: shift(task.publishDate), estimatedTime: task.estimatedTime,
+          startDate: shift(task.startDate), dueDate: due, publishDate: shift(task.publishDate), estimatedTime: task.estimatedTime,
           labelIds: task.labelIds, tags: task.tags, checklist: task.checklist == null ? Prisma.JsonNull : resetChecklistForClone(task.checklist) as Prisma.InputJsonValue,
           extraFields: extra });
         assignees.push(...task.assignees.map(({ userId }) => ({ taskId, userId })));
+        copiedRules.push({ id: taskId, dueDate: due, rule: rules.get(task.id) });
       }
       if (rows.length) {
         await tx.task.createMany({ data: rows });
         if (assignees.length) await tx.taskAssignee.createMany({ data: assignees });
+        await createProjectTaskRules(tx, copiedRules, auth.id, date => shift(dateKeyToUTCDate(date))!.toISOString().slice(0, 10));
         await tx.workflowSetting.create({ data: { key: projectTaskOrderKey(copy.id), value: { taskIds: rows.map(task => task.id!), version: 1 } } });
       }
       await tx.workflowRun.create({ data: { key, resultId: copy.id } });

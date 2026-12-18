@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 
 interface ConfirmDialogProps {
@@ -12,6 +12,8 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   onCancel: () => void;
   variant?: "danger" | "warning";
+  children?: ReactNode;
+  busy?: boolean;
 }
 
 export function ConfirmDialog({
@@ -23,6 +25,8 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   variant = "danger",
+  children,
+  busy = false,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -38,11 +42,11 @@ export function ConfirmDialog({
 
   useEffect(() => {
     function handleEscape(e: KeyboardEvent) {
-      if (e.key === "Escape") onCancel();
+      if (e.key === "Escape" && !busy) onCancel();
     }
     if (open) window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [open, onCancel]);
+  }, [open, onCancel, busy]);
 
   if (!open) return null;
 
@@ -55,7 +59,7 @@ export function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={onCancel} />
+      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => { if (!busy) onCancel(); }} />
 
       {/* Dialog */}
       <div className="relative w-full max-w-sm bg-white border border-gray-200 rounded-2xl shadow-2xl animate-in fade-in zoom-in-95 duration-200">
@@ -70,6 +74,7 @@ export function ConfirmDialog({
 
           {/* Message */}
           <p className="text-sm text-gray-500 text-center leading-relaxed">{message}</p>
+          {children}
         </div>
 
         {/* Actions */}
@@ -77,12 +82,14 @@ export function ConfirmDialog({
           <button
             ref={cancelRef}
             onClick={onCancel}
+            disabled={busy}
             className="flex-1 px-4 py-2.5 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors"
           >
             {cancelLabel}
           </button>
           <button
             onClick={onConfirm}
+            disabled={busy}
             className={`flex-1 px-4 py-2.5 text-sm font-bold rounded-xl transition-colors shadow-lg ${confirmBtnClass}`}
           >
             {confirmLabel}
